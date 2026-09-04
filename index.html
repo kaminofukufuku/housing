@@ -26,9 +26,9 @@
     .view-box { flex: 1; min-width: 280px; background: white; padding: 10px; border-radius: 6px; border: 1px solid #ddd; }
     .view-title { margin-top: 0; font-size: 13px; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-bottom: 8px; color: #333; font-weight: bold;}
     
-    #svg-preview { width: 100%; height: 450px; overflow: auto; background-color: #fafafa; border: 1px dashed #ccc; user-select: none; position: relative; }
+    #svg-preview { width: 100%; height: 620px; overflow: auto; background-color: #fafafa; border: 1px dashed #ccc; user-select: none; position: relative; }
     #svg-preview svg { background-color: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 5px; display: block; }
-    #canvas-container { width: 100%; height: 450px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden; }
+    #canvas-container { width: 100%; height: 620px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden; }
 
     /* 削除ボタン（×）のデザイン */
     .delete-btn { cursor: pointer; fill: #dc3545; }
@@ -63,32 +63,32 @@
             <div class="control-group">
                 <label>用紙の色</label>
                 <select id="paper-color" onchange="updateAll()">
+                    <option value="#000000">くろ</option>
+                    <option value="#555555">くらいはいいろ</option>
+                    <option value="#808080">はいいろ</option>
+                    <option value="#4A2511">こいこげちゃ</option>
+                    <option value="#E60012">あか</option>
+                    <option value="#EA5506">しゅいろ</option>
+                    <option value="#E4007F">こいもも</option>
+                    <option value="#FF9E8C">サーモン</option>
+                    <option value="#A50055">あかむらさき</option>
+                    <option value="#800080">むらさき</option>
+                    <option value="#0054A6">あお</option>
+                    <option value="#00A0E9">みずいろ</option>
+                    <option value="#FFF100">レモン</option>
+                    <option value="#00A968">エメラルド</option>
+                    <option value="#6B6F2D">オリーブ</option>
+                    <option value="#A0D8EF">うすみずいろ</option>
                     <option value="none">線のみ</option>
-                    <option value="#e60012">あか</option>
-                    <option value="#fcc800">レモン</option>
-                    <option value="#4d2f26">こげちゃ</option>
-                    <option value="#884898">むらさき</option>
-                    <option value="#00a968">エメラルド</option>
-                    <option value="#f39800">だいだい</option>
-                    <option value="#fff100">きいろ</option>
-                    <option value="#8fc31f">きみどり</option>
-                    <option value="#009944">みどり</option>
-                    <option value="#00a0e9">みずいろ</option>
-                    <option value="#0068b7">あお</option>
-                    <option value="#000080">こん</option>
-                    <option value="#e4007f">マゼンタ</option>
-                    <option value="#e56ce9">ピンク</option>
-                    <option value="#8f4e24">ちゃいろ</option>
-                    <option value="#1a1a1a">くろ</option>
                 </select>
             </div>
 
             <div class="control-group">
                 <label>表示倍率</label>
                 <select id="zoom-level" onchange="updateAll()">
-                    <option value="1">100%</option>
+                    <option value="1" selected>100%</option>
                     <option value="1.25">125%</option>
-                    <option value="1.5" selected>150%</option>
+                    <option value="1.5">150%</option>
                     <option value="2">200%</option>
                     <option value="2.5">250%</option>
                     <option value="3">300%</option>
@@ -263,7 +263,7 @@
         const startY = g + rl + (h / 2) - (winH / 2);
         const proposed = { type: 'window', shape: shape, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
         
-        if (checkPlacement(proposed) === 'OK') {
+        if (checkPlacement(proposed) !== 'OUT') {
             windows.push(proposed);
         }
         updateAll();
@@ -285,7 +285,7 @@
         const startY = g + rl + h - winH;
         const proposed = { type: 'door', shape: shape, dir: dir, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
         
-        if (checkPlacement(proposed) === 'OK') {
+        if (checkPlacement(proposed) !== 'OUT') {
             windows.push(proposed);
         }
         updateAll();
@@ -298,7 +298,7 @@
         let startY = last.y + 5;
         const proposed = { type: last.type, shape: last.shape, dir: last.dir, w: last.w, h: last.h, x: startX, y: startY, rotation: last.rotation || 0 };
         
-        if (checkPlacement(proposed) === 'OK') {
+        if (checkPlacement(proposed) !== 'OUT') {
             windows.push(proposed);
         }
         updateAll();
@@ -375,14 +375,14 @@
                 let newY = currentMouseY - dragInfo.offsetY;
                 let proposed = { ...win, x: newX, y: newY };
                 
-                if (checkPlacement(proposed) === 'OK') {
+                if (checkPlacement(proposed) !== 'OUT') {
                     win.x = newX; win.y = newY;
                 } else {
                     let statusX = checkPlacement({ ...win, x: newX });
                     let statusY = checkPlacement({ ...win, y: newY });
                     
-                    if (statusX === 'OK') { win.x = newX; }
-                    if (statusY === 'OK') { win.y = newY; }
+                    if (statusX !== 'OUT') { win.x = newX; }
+                    if (statusY !== 'OUT') { win.y = newY; }
                 }
                 if (is3DInitialized) { updateAll(); } else { generateSVG(); }
 
@@ -398,7 +398,7 @@
                 }
                 
                 let proposed = { ...win, w: newW, h: newH };
-                if (checkPlacement(proposed) === 'OK') {
+                if (checkPlacement(proposed) !== 'OUT') {
                     win.w = newW; win.h = newH;
                     if (win.type === 'door') lastDoorSize = { w: newW, h: newH };
                     else lastWinSize = { w: newW, h: newH };
@@ -417,7 +417,7 @@
             if (dist < 5) {
                 let win = windows[dragInfo.index];
                 let proposed = { ...win, rotation: ((win.rotation || 0) + 270) % 360 };
-                if (checkPlacement(proposed) === 'OK') {
+                if (checkPlacement(proposed) !== 'OUT') {
                     win.rotation = proposed.rotation;
                 }
                 updateAll();
@@ -578,7 +578,7 @@
         const hInput = document.getElementById('pc-wallHeight');
         const rhInput = document.getElementById('pc-roofHeight');
         const paperColor = document.getElementById('paper-color').value;
-        const zoom = parseFloat(document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 1.5) || 1.5;
+        const zoom = parseFloat(document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 1) || 1;
         const g = 5;
 
         const w = Math.max(1, parseFloat(wInput.value) || 1);
@@ -625,6 +625,8 @@
             M ${xLeft} ${yRoofTop} L ${xW1} ${yRoofTop}
         `;
 
+        const windowStroke = (paperColor === '#000000') ? '#ffffff' : 'black';
+
         let windowSVG = "";
         windows.forEach((win, index) => {
             const { mainPts, hingePts } = getTransformedPoints(win);
@@ -639,7 +641,7 @@
             }
 
             if (mainPts.length > 0) {
-                windowSVG += `<path d="${ptsToD(mainPts)}" fill="none" stroke="black" stroke-width="1" />`;
+                windowSVG += `<path d="${ptsToD(mainPts)}" fill="none" stroke="${windowStroke}" stroke-width="1" />`;
             }
             if (hingePts.length > 0) {
                 windowSVG += `<path d="${ptsToD(hingePts)}" fill="none" stroke="magenta" stroke-width="1" />`;
@@ -880,12 +882,14 @@
             return new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
         }
 
+        const windowLineColor = (paperColor === '#000000') ? 0xffffff : 0x000000;
+
         windows.forEach(win => {
             let obj3D = new THREE.Group();
             const { mainPts, hingePts } = getTransformedPoints(win);
 
             if (mainPts.length > 0) {
-                obj3D.add(create3DLineFrom2D(mainPts, 0x000000));
+                obj3D.add(create3DLineFrom2D(mainPts, windowLineColor));
             }
             if (hingePts.length > 0) {
                 obj3D.add(create3DLineFrom2D(hingePts, 0xff00ff));
