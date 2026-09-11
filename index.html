@@ -34,6 +34,9 @@
     .delete-btn { cursor: pointer; fill: #dc3545; }
     .delete-btn:hover { fill: #a71d2a; }
 
+    /* スマホやタブレットで窓やドアの移動をスムーズにするための設定 */
+    .window-rect, .resize-handle { touch-action: none; }
+
     /* 印刷時はUI用ハンドルや削除ボタンを非表示にする */
     @media print {
         .print-hidden { display: none !important; }
@@ -74,7 +77,7 @@
                     <option value="#A50055">あかむらさき</option>
                     <option value="#800080">むらさき</option>
                     <option value="#0054A6">あお</option>
-                    <option value="#00A0E9">みずいろ</option>
+                    <option value="#00A0E9" selected>みずいろ</option>
                     <option value="#FFF100">レモン</option>
                     <option value="#00A968">エメラルド</option>
                     <option value="#6B6F2D">オリーブ</option>
@@ -86,7 +89,10 @@
             <div class="control-group">
                 <label>表示倍率</label>
                 <select id="zoom-level" onchange="updateAll()">
-                    <option value="1" selected>100%</option>
+                    <option value="fit" selected>全体</option>
+                    <option value="0.5">50%</option>
+                    <option value="0.75">75%</option>
+                    <option value="1">100%</option>
                     <option value="1.25">125%</option>
                     <option value="1.5">150%</option>
                     <option value="2">200%</option>
@@ -578,7 +584,9 @@
         const hInput = document.getElementById('pc-wallHeight');
         const rhInput = document.getElementById('pc-roofHeight');
         const paperColor = document.getElementById('paper-color').value;
-        const zoom = parseFloat(document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 1) || 1;
+        const zoomStr = document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 'fit';
+        const isFit = (zoomStr === 'fit');
+        const zoom = parseFloat(zoomStr) || 1;
         const g = 5;
 
         const w = Math.max(1, parseFloat(wInput.value) || 1);
@@ -668,13 +676,20 @@
 
         const vBoxWidth = xW4 + g + 20;
         const vBoxHeight = yBottom + 20;
-        const dispWidth = vBoxWidth * zoom;
-        const dispHeight = vBoxHeight * zoom;
         const pathFill = paperColor === 'none' ? 'none' : paperColor;
+
+        let sizeAttr = "";
+        if (isFit) {
+            sizeAttr = `width="100%" height="100%" style="max-width: 100%; max-height: 100%;"`;
+        } else {
+            const dispWidth = vBoxWidth * zoom;
+            const dispHeight = vBoxHeight * zoom;
+            sizeAttr = `width="${dispWidth}mm" height="${dispHeight}mm"`;
+        }
 
         const svgContent = `
             <svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg" 
-                 width="${dispWidth}mm" height="${dispHeight}mm" viewBox="0 0 ${vBoxWidth} ${vBoxHeight}">
+                 ${sizeAttr} viewBox="0 0 ${vBoxWidth} ${vBoxHeight}">
                 <g transform="translate(10, 10)">
                     <path d="${cutPath}" fill="${pathFill}" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>
                     <path d="${foldPath}" fill="none" stroke="red" stroke-width="0.5" />
