@@ -31,11 +31,12 @@
     #canvas-container { width: 100%; height: 620px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden; }
 
     /* 削除ボタン（×）のデザイン */
-    .delete-btn { cursor: pointer; fill: #dc3545; }
-    .delete-btn:hover { fill: #a71d2a; }
+    .delete-group { cursor: pointer; }
+    .delete-group .delete-icon { fill: #dc3545; }
+    .delete-group:hover .delete-icon { fill: #a71d2a; }
 
     /* スマホやタブレットで窓やドアの移動をスムーズにするための設定 */
-    .window-rect, .resize-handle { touch-action: none; }
+    .window-rect, .resize-handle, .move-handle, .delete-btn { touch-action: none; }
 
     /* 印刷時はUI用ハンドルや削除ボタンを非表示にする */
     @media print {
@@ -325,19 +326,37 @@
     }
 
     function startDrag(e) {
+        // 対象がSVG上のコントロール（移動・リサイズ・削除）であるかを判定
+        let isControl = false;
+        let targetEl = null;
+
+        if (e.target && e.target.classList) {
+            if (e.target.classList.contains('delete-btn')) { isControl = true; targetEl = e.target; }
+            else if (e.target.classList.contains('resize-handle')) { isControl = true; targetEl = e.target; }
+            else if (e.target.classList.contains('window-rect')) { isControl = true; targetEl = e.target; }
+            else if (e.target.closest && e.target.closest('.move-handle')) { isControl = true; targetEl = e.target.closest('.move-handle'); }
+        }
+
+        if (!isControl) return; // コントロール以外（背景など）なら通常のスクロールを許可する
+
+        // スクロール等のデフォルト動作を完全に防ぐ（スマホで全体が動くのを防止）
+        if (e.cancelable) {
+            e.preventDefault();
+        }
+
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
-        if (e.target && e.target.classList.contains('delete-btn')) {
+        if (targetEl.classList.contains('delete-btn')) {
             e.stopPropagation();
-            const idx = parseInt(e.target.getAttribute('data-index'));
+            const idx = parseInt(targetEl.getAttribute('data-index'));
             deleteWindowAtIndex(idx);
             return;
         }
 
-        if (e.target && e.target.classList.contains('resize-handle')) {
+        if (targetEl.classList.contains('resize-handle')) {
             e.stopPropagation();
-            dragInfo.index = parseInt(e.target.getAttribute('data-index'));
+            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
             dragInfo.mode = 'resize';
             const svg = document.getElementById('papercraft-svg');
             const CTM = svg.querySelector('g').getScreenCTM();
@@ -350,8 +369,8 @@
             dragInfo.startClientX = clientX;
             dragInfo.startClientY = clientY;
         }
-        else if (e.target && e.target.classList.contains('window-rect')) {
-            dragInfo.index = parseInt(e.target.getAttribute('data-index'));
+        else if (targetEl.classList.contains('window-rect') || targetEl.classList.contains('move-handle')) {
+            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
             dragInfo.mode = 'move';
             const svg = document.getElementById('papercraft-svg');
             const CTM = svg.querySelector('g').getScreenCTM();
@@ -366,7 +385,7 @@
     
     function moveDrag(e) {
         if (dragInfo.index >= 0) {
-            e.preventDefault();
+            if (e.cancelable) e.preventDefault();
             const svg = document.getElementById('papercraft-svg');
             const CTM = svg.querySelector('g').getScreenCTM();
             const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -433,7 +452,8 @@
         dragInfo.mode = null; 
     }
 
-    document.addEventListener('mousedown', startDrag);
+    // passive: false を指定して、preventDefault() が確実に動作するようにする
+    document.addEventListener('mousedown', startDrag, { passive: false });
     document.addEventListener('mousemove', moveDrag, { passive: false });
     document.addEventListener('mouseup', endDrag);
     document.addEventListener('touchstart', startDrag, { passive: false });
@@ -458,7 +478,7 @@
         
         const w = Math.max(1, parseFloat(wInput.value) || 1);
         const d = Math.max(1, parseFloat(dInput.value) || 1);
-        const h = Math.max(1, parseFloat(hInput.value) || 1);
+        const h = Math.max(1, parseFloat(dInput.value) || 1);
         const rh = Math.max(1, parseFloat(rhInput.value) || 1);
 
         // --- 寸法制限チェック ---
@@ -661,14 +681,24 @@
             const bboxX = win.x + win.w / 2 - bboxW / 2;
             const bboxY = win.y + win.h / 2 - bboxH / 2;
 
-            windowSVG += `<rect class="window-rect" data-index="${index}" x="${bboxX}" y="${bboxY}" width="${bboxW}" height="${bboxH}" fill="transparent" stroke="none" style="pointer-events:all; cursor:move;" />`;
-            windowSVG += `<rect class="resize-handle print-hidden" data-index="${index}" x="${bboxX + bboxW - 3}" y="${bboxY + bboxH - 3}" width="6" height="6" fill="transparent" stroke="black" stroke-width="0.5" style="pointer-events:all; cursor:se-resize;" />`;
+            const cx = bboxX + bboxW / 2;
+            const cy = bboxY + bboxH / 2;
+
+            // 窓自体の判定領域 (移動用)
+            windowSVG += `<rect class="window-rect print-hidden" data-index="${index}" x="${bboxX}" y="${bboxY}" width="${bboxW}" height="${bboxH}" fill="transparent" stroke="none" style="pointer-events:all; cursor:move;" />`;
             
-            const delSize = 6;
-            const delX = bboxX - delSize / 2;
-            const delY = bboxY - delSize / 2;
-            windowSVG += `<g class="print-hidden" style="pointer-events:all;">
-                <circle class="delete-btn" data-index="${index}" cx="${bboxX}" cy="${bboxY}" r="3.5" />
+            // 十字アイコン (スマホでも移動できることを視覚的に示す)
+            windowSVG += `<g class="move-handle print-hidden" data-index="${index}" style="pointer-events:all; cursor:move;">
+                <circle cx="${cx}" cy="${cy}" r="6" fill="rgba(255,255,255,0.7)" stroke="#666" stroke-width="0.5" style="pointer-events:none;"/>
+                <path d="M ${cx} ${cy-3.5} L ${cx} ${cy+3.5} M ${cx-3.5} ${cy} L ${cx+3.5} ${cy}" stroke="#333" stroke-width="1.5" stroke-linecap="round" style="pointer-events:none;"/>
+            </g>`;
+
+            // リサイズハンドル (右下・見た目の白い四角のサイズとタッチ判定を一致させる)
+            windowSVG += `<rect class="resize-handle print-hidden" data-index="${index}" x="${bboxX + bboxW - 3}" y="${bboxY + bboxH - 3}" width="6" height="6" fill="white" stroke="black" stroke-width="0.5" style="pointer-events:all; cursor:se-resize;" />`;
+            
+            // 削除ボタン (左上) - タッチ領域を赤い丸（半径3.5）の範囲に合わせる
+            windowSVG += `<g class="delete-group print-hidden" style="pointer-events:all;">
+                <circle class="delete-btn delete-icon" data-index="${index}" cx="${bboxX}" cy="${bboxY}" r="3.5" style="pointer-events:all;" />
                 <line x1="${bboxX - 1.8}" y1="${bboxY - 1.8}" x2="${bboxX + 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
                 <line x1="${bboxX + 1.8}" y1="${bboxY - 1.8}" x2="${bboxX - 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
             </g>`;
