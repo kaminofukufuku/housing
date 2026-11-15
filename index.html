@@ -1,82 +1,375 @@
-<!-- Three.js (3Dプレビュー用) -->
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ふくふくハウジング（3D連動・DXF/SVG/PDF出力）</title>
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background-color: #f4f6f9;
+            color: #333;
+        }
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+        .app-card {
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            padding: 18px 20px;
+        }
+        .app-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eef1f5;
+        }
+        .app-header h1 {
+            margin: 0;
+            font-size: 1.25rem;
+            color: #1e293b;
+        }
+        .app-header .subtitle {
+            font-size: 0.82rem;
+            color: #64748b;
+        }
+        .controls-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 12px;
+            align-items: flex-end;
+            background: #f8fafc;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 12px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .control-group label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #475569;
+            white-space: nowrap;
+        }
+        .control-group input[type="number"],
+        .control-group select {
+            height: 32px;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 0.85rem;
+            background: #fff;
+            color: #1e293b;
+        }
+        .control-group input[type="number"] {
+            width: 82px;
+        }
+        .control-group select {
+            min-width: 115px;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .slider-inline {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 32px;
+        }
+        .slider-inline input[type="range"] {
+            width: 90px;
+            cursor: pointer;
+        }
+        .slider-val {
+            font-size: 0.82rem;
+            font-weight: 600;
+            min-width: 32px;
+            color: #1e293b;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin-left: auto;
+        }
+        button {
+            height: 32px;
+            padding: 0 11px;
+            border: none;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.05s;
+            white-space: nowrap;
+        }
+        button:hover {
+            opacity: 0.88;
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        .btn-horiz {
+            background: #64748b;
+            color: #fff;
+        }
+        .btn-win {
+            background: #0284c7;
+            color: #fff;
+        }
+        .btn-door {
+            background: #0d9488;
+            color: #fff;
+        }
+        .btn-dup {
+            background: #6366f1;
+            color: #fff;
+        }
+        .btn-del {
+            background: #f59e0b;
+            color: #fff;
+        }
+        .btn-clear {
+            background: #ef4444;
+            color: #fff;
+        }
+        #export-format {
+            height: 32px;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 0.82rem;
+            background: #fff;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .btn-pdf {
+            background: #16a34a;
+            color: #fff;
+            padding: 0 14px;
+        }
+        .dimension-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 24px;
+            align-items: center;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+        .dimension-info .tab-note {
+            margin-left: auto;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: #475569;
+        }
+        .view-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        @media (max-width: 1024px) {
+            .view-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        .view-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .view-title {
+            margin: 0;
+            padding: 9px 14px;
+            font-size: 0.9rem;
+            background: #f1f5f9;
+            border-bottom: 1px solid #cbd5e1;
+            color: #1e293b;
+        }
+        #svg-preview {
+            width: 100%;
+            height: 620px;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            padding: 8px;
+            user-select: none;
+        }
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 620px;
+            background: #e0e0e0;
+            overflow: hidden;
+        }
+        .canvas-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.85);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            line-height: 1.45;
+            color: #1e293b;
+            pointer-events: none;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+            z-index: 5;
+        }
+        .delete-icon {
+            fill: #e60012;
+            cursor: pointer;
+        }
+        .delete-icon:hover {
+            fill: #b91c1c;
+        }
+        @media print {
+            .print-hidden {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="app-card">
+        <div class="app-header">
+            <h1>🏠 ふくふくハウジング</h1>
+            <span class="subtitle">リアルタイム2D展開図・Three.js 3D連動 ／ PDF印刷・SVG・DXF出力対応</span>
+        </div>
 
-<style>
-    .papercraft-app { font-family: sans-serif; background-color: transparent; padding: 0; box-sizing: border-box; }
-    .app-layout { display: flex; flex-direction: column; gap: 10px; max-width: 100%; margin: 0 auto; }
-    .controls { background: #f8f9fa; padding: 10px 15px; border-radius: 6px; border: 1px solid #ddd; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
-    .control-group { display: flex; flex-direction: column; }
-    .papercraft-app label { font-size: 11px; color: #555; font-weight: bold; margin-bottom: 3px; }
-    .papercraft-app input, .papercraft-app select { width: 65px; margin-top: 0; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
-    .papercraft-app select { width: auto; cursor: pointer; }
-    
-    .btn-group { display: flex; margin-top: 0; flex: 1; gap: 6px; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; }
-    .papercraft-app button { padding: 6px 10px; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: auto; font-size: 11px; transition: background-color 0.2s; white-space: nowrap; flex: 0 1 auto;}
-    .btn-pdf { background-color: #28a745; }
-    .btn-pdf:hover { background-color: #218838; }
-    .btn-win { background-color: #007bff; }
-    .btn-door { background-color: #17a2b8; }
-    .btn-dup { background-color: #ffc107; color: #333 !important; }
-    .btn-del { background-color: #dc3545; }
-    
-    .dimension-info { background: #e9ecef; padding: 10px 15px; border-radius: 6px; border: 1px solid #ddd; font-size: 13px; color: #333; font-weight: bold; }
-    
-    .view-container { display: flex; gap: 10px; flex-wrap: wrap; }
-    .view-box { flex: 1; min-width: 280px; background: white; padding: 10px; border-radius: 6px; border: 1px solid #ddd; }
-    .view-title { margin-top: 0; font-size: 13px; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-bottom: 8px; color: #333; font-weight: bold;}
-    
-    #svg-preview { width: 100%; height: 620px; overflow: auto; background-color: #fafafa; border: 1px dashed #ccc; user-select: none; position: relative; }
-    #svg-preview svg { background-color: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 5px; display: block; }
-    #canvas-container { width: 100%; height: 620px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden; position: relative; }
-    #canvas-container canvas { display: block; outline: none; }
-
-    .delete-group { cursor: pointer; }
-    .delete-group .delete-icon { fill: #dc3545; }
-    .delete-group:hover .delete-icon { fill: #a71d2a; }
-
-    .window-rect, .resize-handle, .move-handle, .delete-btn { touch-action: none; }
-
-    @media print {
-        .print-hidden { display: none !important; }
-    }
-</style>
-
-<div class="papercraft-app">
-    <div class="app-layout">
-        <div class="controls">
+        <div class="controls-panel">
+            <!-- 立体形状選択 -->
             <div class="control-group">
+                <label>立体形状</label>
+                <select id="shape-type" onchange="onShapeChange()">
+                    <option value="gable" selected>切妻屋根（対称）</option>
+                    <option value="gable_asym">切妻屋根（非対称）</option>
+                    <option value="shed">片流れ・陸屋根</option>
+                    <option value="poly_pyramid">多角錐柱（角錐・角柱）</option>
+                    <option value="hip">寄棟屋根</option>
+                    <option value="hip_flat">寄棟（陸屋根・台形）</option>
+                </select>
+            </div>
+
+            <!-- 共通・箱型系寸法 -->
+            <div class="control-group param-group" data-modes="gable,gable_asym,shed,hip,hip_flat">
                 <label>奥行き (mm)</label>
                 <input type="number" step="1" id="pc-width" value="50" onchange="updateAll()">
             </div>
-            <div class="control-group">
+            <div class="control-group param-group" data-modes="gable,gable_asym,shed,hip,hip_flat">
                 <label>幅 (mm)</label>
                 <input type="number" step="1" id="pc-depth" value="60" onchange="updateAll()">
             </div>
-            <div class="control-group">
+            <div class="control-group param-group" data-modes="gable,gable_asym,hip,hip_flat">
                 <label>壁高 (mm)</label>
                 <input type="number" step="1" id="pc-wallHeight" value="40" onchange="updateAll()">
             </div>
-            <div class="control-group">
+            <div class="control-group param-group" data-modes="gable,gable_asym,hip,hip_flat">
                 <label>屋根高 (mm)</label>
                 <input type="number" step="1" id="pc-roofHeight" value="30" onchange="updateAll()">
             </div>
+            <div class="control-group param-group hidden" data-modes="gable_asym,hip,hip_flat">
+                <label>屋根ズレ (mm)</label>
+                <input type="number" step="1" id="pc-roofOffset" value="0" onchange="updateAll()">
+            </div>
 
+            <!-- 片流れ・陸屋根用 -->
+            <div class="control-group param-group hidden" data-modes="shed">
+                <label>左屋根高 (mm)</label>
+                <input type="number" step="1" id="pc-heightL" value="40" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="shed">
+                <label>右屋根高 (mm)</label>
+                <input type="number" step="1" id="pc-heightR" value="40" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="shed">
+                <button type="button" class="btn-horiz" onclick="makeHorizontal()">水平</button>
+            </div>
+
+            <!-- 角錘柱用 -->
+            <div class="control-group param-group hidden" data-modes="poly_pyramid">
+                <label>角数 (3〜20)</label>
+                <input type="number" step="1" min="3" max="20" id="pc-sides" value="6" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="poly_pyramid">
+                <label>一辺の寸法 (mm)</label>
+                <input type="number" step="1" id="pc-baseLength" value="40" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="poly_pyramid">
+                <label>角柱高 (mm)</label>
+                <input type="number" step="1" id="pc-prismHeight" value="50" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="poly_pyramid">
+                <label>角錐高 (mm)</label>
+                <input type="number" step="1" id="pc-pyramidHeight" value="40" onchange="updateAll()">
+            </div>
+
+            <!-- 寄棟用 -->
+            <div class="control-group param-group hidden" data-modes="hip,hip_flat">
+                <label>天面幅 (mm)</label>
+                <input type="number" step="1" id="pc-topWidth" value="20" onchange="updateAll()">
+            </div>
+            <div class="control-group param-group hidden" data-modes="hip_flat">
+                <label>天面奥行 (mm)</label>
+                <input type="number" step="1" id="pc-topDepth" value="30" onchange="updateAll()">
+            </div>
+
+            <!-- のり代角度スライダー（全形状共通・幅5mm固定） -->
             <div class="control-group">
-                <label>表示倍率</label>
+                <label>のり代角度 (幅5mm)</label>
+                <div class="slider-inline">
+                    <input type="range" id="pc-tabAngle" min="0" max="90" step="1" value="30"
+                           oninput="document.getElementById('tab-angle-val').innerText = this.value + '°'; updateAll();">
+                    <span id="tab-angle-val" class="slider-val">30°</span>
+                </div>
+            </div>
+
+            <!-- 展開図倍率 -->
+            <div class="control-group">
+                <label>展開図倍率</label>
                 <select id="zoom-level" onchange="updateAll()">
-                    <option value="fit" selected>全体</option>
+                    <option value="0.25">25%</option>
                     <option value="0.5">50%</option>
                     <option value="0.75">75%</option>
                     <option value="1">100%</option>
                     <option value="1.25">125%</option>
                     <option value="1.5">150%</option>
                     <option value="2">200%</option>
-                    <option value="2.5">250%</option>
                     <option value="3">300%</option>
+                    <option value="fit" selected>全体表示</option>
                 </select>
             </div>
 
+            <!-- 窓・ドア設定 -->
             <div class="control-group">
                 <label>窓形状</label>
                 <select id="win-shape">
@@ -104,26 +397,32 @@
                     <option value="bottom">下</option>
                 </select>
             </div>
-            
+
+            <!-- 操作ボタン群 -->
             <div class="btn-group">
-                <button class="btn-win" onclick="addWindow()">窓を追加</button>
-                <button class="btn-door" onclick="addDoor()">ドアを追加</button>
-                <button class="btn-dup" onclick="duplicateLast()">複製 (最後)</button>
-                <button class="btn-del" onclick="removeLastWindow()">削除 (最後)</button>
-                
+                <button type="button" class="btn-win" onclick="addWindow()">＋ 窓を追加</button>
+                <button type="button" class="btn-door" onclick="addDoor()">＋ ドアを追加</button>
+                <button type="button" class="btn-dup" onclick="duplicateLast()">複製 (最後)</button>
+                <button type="button" class="btn-del" onclick="removeLastWindow()">削除 (最後)</button>
+                <button type="button" class="btn-clear" onclick="clearAllWindows()">全削除</button>
+
                 <select id="export-format">
                     <option value="pdf">印刷 / PDF</option>
                     <option value="svg">SVG (Illustrator)</option>
                     <option value="dxf">DXF (CAD)</option>
                 </select>
-                <button id="btn-export" class="btn-pdf" onclick="executeExport()">出力</button>
+                <button type="button" id="btn-export" class="btn-pdf" onclick="executeExport()">出力</button>
             </div>
         </div>
 
+        <!-- 寸法情報バー -->
         <div class="dimension-info">
-            📐 展開図寸法 (タテ×ヨコ): <span id="flat-size">-</span> mm &nbsp;&nbsp;|&nbsp;&nbsp; 🏠 完成寸法 (奥ゆき×幅×高さ): <span id="assembled-size">-</span> mm
+            <span>📐 展開図寸法 (タテ×ヨコ): <span id="flat-size">-</span> mm</span>
+            <span>🏠 完成寸法: <span id="assembled-size">-</span> mm</span>
+            <span class="tab-note">※のり代幅: 5mm固定 ／ 黒線: カット ／ 赤線: 折り線 ／ 桃線: ドア蝶番</span>
         </div>
 
+        <!-- 2D / 3D ビュー -->
         <div class="view-container">
             <div class="view-box">
                 <h3 class="view-title">📄 展開図 (ドラッグ移動・右下拡大・クリック回転・左上×で削除)</h3>
@@ -132,87 +431,143 @@
 
             <div class="view-box">
                 <h3 class="view-title">🧊 完成イメージ (3D)</h3>
-                <div id="canvas-container"></div>
+                <div id="canvas-container">
+                    <div class="canvas-overlay" id="canvas-overlay">
+                        左ドラッグ: 回転 ／ ホイール: 拡大・縮小 ／ 右ドラッグ: 移動<br>
+                        <span id="handle-guide">🔴: 本体サイズ変更 ／ 🔵: 屋根高さ変更</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 <script>
+    // ==========================================
+    // グローバル変数・状態管理
+    // ==========================================
+    const TAB_WIDTH = 5; // のり代幅はすべて5mm固定
+
     let scene, camera, renderer, houseGroup, controls;
     let is3DInitialized = false;
-    let windows = []; 
-    let dragInfo = { index: -1, mode: null, offsetX: 0, offsetY: 0, startW: 0, startH: 0, startClientX: 0, startClientY: 0 };
-    let snapGuides = { x: [], y: [] }; 
-    
+    let windows = [];
+    let currentCutPath = "";
+    let currentFoldPath = "";
+    let currentVBox = { minX: 0, minY: 0, width: 200, height: 150 };
+
+    // 2D開口部ドラッグ状態
+    let dragInfo = {
+        index: -1,
+        mode: null,
+        offsetX: 0,
+        offsetY: 0,
+        startMouseX: 0,
+        startMouseY: 0,
+        startW: 0,
+        startH: 0,
+        startClientX: 0,
+        startClientY: 0
+    };
+    let snapGuides = { x: [], y: [] };
+
+    // 基準となる窓・ドアサイズ（全体寸法が小さい場合は自動的に縮小して配置される）
     let lastWinSize = { w: 15, h: 15 };
     let lastDoorSize = { w: 16, h: 24 };
 
-    function checkPlacement(win) {
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const g = 5;
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-        let cutDY = g * (rh / (d / 2)) + 2; 
+    // 3Dハンドルドラッグ状態
+    let handleMeshes = [];
+    let raycaster = new THREE.Raycaster();
+    let mouse3D = new THREE.Vector2();
+    let dragTarget3D = null;
+    let dragPlane3D = new THREE.Plane();
+    let offset3D = new THREE.Vector3();
 
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
-        const y0 = 0;
-        const yRoofTop = g;
-        const yWallTop = g + rl;
-        const yBottom = g + rl + h;
+    // ==========================================
+    // モード切り替え & UI制御
+    // ==========================================
+    function getMode() {
+        return document.getElementById('shape-type').value;
+    }
 
-        function checkPoint(px, py) {
-            let eps = 0.01;
-            
-            let inFace1 = (px >= xLeft - eps && px <= xW1 + eps && py >= yRoofTop - eps && py <= yBottom + eps);
-            let inFace2 = (px >= xW1 - eps && px <= xW2 + eps && py <= yBottom + eps && 
-                           py >= yWallTop - (px - xW1)*(2*rh/d) - eps && 
-                           py >= yWallTop - (xW2 - px)*(2*rh/d) - eps);
-            let inFace3 = (px >= xW2 - eps && px <= xW3 + eps && py >= yRoofTop - eps && py <= yBottom + eps);
-            let inFace4 = (px >= xW3 - eps && px <= xW4 + eps && py <= yBottom + eps && 
-                           py >= yWallTop - (px - xW3)*(2*rh/d) - eps && 
-                           py >= yWallTop - (xW4 - px)*(2*rh/d) - eps);
-
-            let inTabF1Top = (px >= xLeft - eps && px <= xW1 + eps && py >= y0 - eps && py <= yRoofTop + eps);
-            let inTabF1LeftR = (px >= xLeft - g - eps && px <= xLeft + eps && py >= yRoofTop + g - eps && py <= yWallTop - cutDY + eps);
-            let inTabF1RightR = (px >= xW1 - eps && px <= xW1 + g + eps && py >= yRoofTop + g - eps && py <= yWallTop - cutDY + eps);
-            let inTabF3LeftR = (px >= xW2 - g - eps && px <= xW2 + eps && py >= yRoofTop + g - eps && py <= yWallTop - cutDY + eps);
-            let inTabF3RightR = (px >= xW3 - eps && px <= xW3 + g + eps && py >= yRoofTop + g - eps && py <= yWallTop - cutDY + eps);
-            let inTabF4RightW = (px >= xW4 - eps && px <= xW4 + g + eps && py >= yWallTop + g - eps && py <= yBottom - g + eps);
-
-            if (inTabF1Top || inTabF1LeftR || inTabF1RightR || inTabF3LeftR || inTabF3RightR || inTabF4RightW) {
-                return 'TAB';
+    function onShapeChange() {
+        const mode = getMode();
+        const groups = document.querySelectorAll('.param-group');
+        groups.forEach(grp => {
+            const modes = (grp.getAttribute('data-modes') || '').split(',');
+            if (modes.includes(mode)) {
+                grp.classList.remove('hidden');
+            } else {
+                grp.classList.add('hidden');
             }
+        });
 
-            if (!inFace1 && !inFace2 && !inFace3 && !inFace4) {
-                return 'OUT';
+        // 3Dオーバーレイのハンドル説明を更新
+        const guideEl = document.getElementById('handle-guide');
+        if (guideEl) {
+            if (mode === 'gable') {
+                guideEl.textContent = '🔴: 奥行き・幅・壁高 ／ 🔵: 屋根高';
+            } else if (mode === 'gable_asym') {
+                guideEl.textContent = '🔴: 奥行き・幅・壁高 ／ 🔵: 屋根高・屋根ズレ';
+            } else if (mode === 'shed') {
+                guideEl.textContent = '🔴: 奥行き・幅 ／ 🔵: 左屋根高 ／ 🟢: 右屋根高';
+            } else if (mode === 'poly_pyramid') {
+                guideEl.textContent = '🔴: 一辺寸法・角柱高 ／ 🔵: 角錐高';
+            } else if (mode === 'hip') {
+                guideEl.textContent = '🔴: 奥行き・幅・壁高 ／ 🔵: 屋根高・屋根ズレ ／ 🟡: 天面幅';
+            } else if (mode === 'hip_flat') {
+                guideEl.textContent = '🔴: 奥行き・幅・壁高 ／ 🔵: 屋根高・屋根ズレ ／ 🟡: 天面幅 ／ 🟢: 天面奥行';
             }
-
-            if (inFace1 && px <= xLeft + g + eps && py >= yWallTop - eps) return 'TAB';
-            if (inFace3 && py <= yRoofTop + g + eps) return 'TAB';
-            
-            if (inFace2 && py <= yWallTop + eps) {
-                let valL = 2 * rh * px + d * py - 2 * rh * xW1 - d * yWallTop;
-                let valR = -2 * rh * px + d * py + 2 * rh * xW2 - d * yWallTop;
-                if (valL <= 2 * g * rl + eps) return 'TAB';
-                if (valR <= 2 * g * rl + eps) return 'TAB';
-            }
-            
-            if (inFace4 && py <= yWallTop + eps) {
-                let valL = 2 * rh * px + d * py - 2 * rh * xW3 - d * yWallTop;
-                let valR = -2 * rh * px + d * py + 2 * rh * xW4 - d * yWallTop;
-                if (valL <= 2 * g * rl + eps) return 'TAB';
-                if (valR <= 2 * g * rl + eps) return 'TAB';
-            }
-
-            return 'OK';
         }
+
+        // 既存の窓・ドアが新形状の壁面外に出た場合、自動で壁内に収める
+        fitExistingWindowsToCurrentShape();
+        updateAll();
+    }
+
+    function makeHorizontal() {
+        const hL = parseFloat(document.getElementById('pc-heightL').value) || 40;
+        const hR = parseFloat(document.getElementById('pc-heightR').value) || 40;
+        const avg = Math.round((hL + hR) / 2);
+        document.getElementById('pc-heightL').value = avg;
+        document.getElementById('pc-heightR').value = avg;
+        updateAll();
+    }
+
+    // ==========================================
+    // パラメータ取得（寸法制限なし）
+    // ==========================================
+    function getParams() {
+        const mode = getMode();
+        const g = TAB_WIDTH;
+        const tabAngle = parseFloat(document.getElementById('pc-tabAngle').value);
+        const angleDeg = isNaN(tabAngle) ? 30 : tabAngle;
+
+        const w = Math.max(0.5, parseFloat(document.getElementById('pc-width').value) || 50);
+        const d = Math.max(0.5, parseFloat(document.getElementById('pc-depth').value) || 60);
+        const h = Math.max(0.5, parseFloat(document.getElementById('pc-wallHeight').value) || 40);
+        const rh = Math.max(0.1, parseFloat(document.getElementById('pc-roofHeight').value) || 30);
+        const rz = (mode === 'gable') ? 0 : (parseFloat(document.getElementById('pc-roofOffset').value) || 0);
+
+        const hL = Math.max(0.5, parseFloat(document.getElementById('pc-heightL').value) || 40);
+        const hR = Math.max(0.5, parseFloat(document.getElementById('pc-heightR').value) || 40);
+
+        const n = Math.max(3, parseInt(document.getElementById('pc-sides').value) || 6);
+        const a = Math.max(0.5, parseFloat(document.getElementById('pc-baseLength').value) || 40);
+        const hPrism = Math.max(0, parseFloat(document.getElementById('pc-prismHeight').value) || 0);
+        const hPyr = Math.max(0.1, parseFloat(document.getElementById('pc-pyramidHeight').value) || 40);
+
+        const tw = Math.max(0, parseFloat(document.getElementById('pc-topWidth').value) || 0);
+        const td = (mode === 'hip') ? 0 : Math.max(0, parseFloat(document.getElementById('pc-topDepth').value) || 0);
+
+        return { mode, g, angleDeg, w, d, h, rh, rz, hL, hR, n, a, hPrism, hPyr, tw, td };
+    }
+
+    // ==========================================
+    // 開口部の配置可能領域判定 (OK / TAB / OUT)
+    // ==========================================
+    function checkPlacement(win) {
+        const p = getParams();
+        const g = p.g;
 
         const rot = (win.rotation || 0) % 180;
         const bboxW = rot === 0 ? win.w : win.h;
@@ -221,18 +576,213 @@
         const by = win.y + win.h / 2 - bboxH / 2;
 
         let pts = [];
-        let steps = 10;
+        const steps = 8;
         for (let i = 0; i <= steps; i++) {
             for (let j = 0; j <= steps; j++) {
-                pts.push({x: bx + bboxW * (i/steps), y: by + bboxH * (j/steps)});
+                pts.push({ x: bx + bboxW * (i / steps), y: by + bboxH * (j / steps) });
             }
         }
-        
+
+        function checkPoint(px, py) {
+            const eps = 0.01;
+
+            if (p.mode === 'gable' || p.mode === 'gable_asym') {
+                const { w, d, h, rh, rz } = p;
+                const dF = Math.max(0.01, d / 2 - rz);
+                const dB = Math.max(0.01, d / 2 + rz);
+                const rLenF = Math.sqrt(dF * dF + rh * rh);
+                const rLenB = Math.sqrt(dB * dB + rh * rh);
+                const max_rl = Math.max(rLenF, rLenB);
+
+                const rl_1 = rLenB;
+                const rl_3 = rLenF;
+                const cutDY_1 = g * (rh / dB) + 2;
+                const cutDY_3 = g * (rh / dF) + 2;
+
+                const xLeft = g;
+                const xW1 = xLeft + w;
+                const xW2 = xW1 + d;
+                const xW3 = xW2 + w;
+                const xW4 = xW3 + d;
+                const yRoofTop1 = max_rl - rl_1 + g;
+                const yRoofTop3 = max_rl - rl_3 + g;
+                const yWallTop = g + max_rl;
+                const yBottom = yWallTop + h;
+
+                const inFace1 = (px >= xLeft - eps && px <= xW1 + eps && py >= yRoofTop1 - eps && py <= yBottom + eps);
+                const inFace2 = (px >= xW1 - eps && px <= xW2 + eps && py <= yBottom + eps &&
+                                 py >= yWallTop - (px - xW1) * (rh / dB) - eps &&
+                                 py >= yWallTop - (xW2 - px) * (rh / dF) - eps);
+                const inFace3 = (px >= xW2 - eps && px <= xW3 + eps && py >= yRoofTop3 - eps && py <= yBottom + eps);
+                const inFace4 = (px >= xW3 - eps && px <= xW4 + eps && py <= yBottom + eps &&
+                                 py >= yWallTop - (px - xW3) * (rh / dF) - eps &&
+                                 py >= yWallTop - (xW4 - px) * (rh / dB) - eps);
+
+                const inTabF1Top = (px >= xLeft - eps && px <= xW1 + eps && py >= yRoofTop1 - g - eps && py <= yRoofTop1 + eps);
+                const inTabF1LeftR = (px >= xLeft - g - eps && px <= xLeft + eps && py >= yRoofTop1 + g - eps && py <= yWallTop - cutDY_1 + eps);
+                const inTabF1RightR = (px >= xW1 - eps && px <= xW1 + g + eps && py >= yRoofTop1 + g - eps && py <= yWallTop - cutDY_1 + eps);
+                const inTabF3LeftR = (px >= xW2 - g - eps && px <= xW2 + eps && py >= yRoofTop3 + g - eps && py <= yWallTop - cutDY_3 + eps);
+                const inTabF3RightR = (px >= xW3 - eps && px <= xW3 + g + eps && py >= yRoofTop3 + g - eps && py <= yWallTop - cutDY_3 + eps);
+                const inTabF4RightW = (px >= xW4 - eps && px <= xW4 + g + eps && py >= yWallTop + g - eps && py <= yBottom - g + eps);
+
+                if (inTabF1Top || inTabF1LeftR || inTabF1RightR || inTabF3LeftR || inTabF3RightR || inTabF4RightW) return 'TAB';
+                if (!inFace1 && !inFace2 && !inFace3 && !inFace4) return 'OUT';
+
+                if (inFace1 && px <= xLeft + g + eps && py >= yWallTop - eps) return 'TAB';
+                if (inFace3 && py <= yRoofTop3 + g + eps) return 'TAB';
+                if (inFace2 && py <= yWallTop + eps) {
+                    const distL = (rh * (px - xW1) + dB * (py - yWallTop)) / Math.sqrt(rh * rh + dB * dB);
+                    const distR = (rh * (xW2 - px) + dF * (py - yWallTop)) / Math.sqrt(rh * rh + dF * dF);
+                    if (distL <= g + eps || distR <= g + eps) return 'TAB';
+                }
+                if (inFace4 && py <= yWallTop + eps) {
+                    const distL = (rh * (px - xW3) + dF * (py - yWallTop)) / Math.sqrt(rh * rh + dF * dF);
+                    const distR = (rh * (xW4 - px) + dB * (py - yWallTop)) / Math.sqrt(rh * rh + dB * dB);
+                    if (distL <= g + eps || distR <= g + eps) return 'TAB';
+                }
+                return 'OK';
+            }
+
+            if (p.mode === 'shed') {
+                const { w, d, hL, hR } = p;
+                const maxH = Math.max(hL, hR);
+                const slantW = Math.sqrt(w * w + Math.pow(hR - hL, 2));
+                const yBottom = g + slantW + maxH;
+                const yT0 = yBottom - hR;
+                const yT1 = yBottom - hL;
+                const yT2 = yBottom - hL;
+                const yT3 = yBottom - hR;
+                const yT4 = yBottom - hR;
+
+                const x0 = g;
+                const x1 = x0 + w;
+                const x2 = x1 + d;
+                const x3 = x2 + w;
+                const x4 = x3 + d;
+
+                const inFace1 = (px >= x0 - eps && px <= x1 + eps && py <= yBottom + eps && py >= yT0 + (px - x0) * (yT1 - yT0) / w - eps);
+                const inFace2 = (px >= x1 - eps && px <= x2 + eps && py <= yBottom + eps && py >= yT1 - eps);
+                const inFace3 = (px >= x2 - eps && px <= x3 + eps && py <= yBottom + eps && py >= yT2 + (px - x2) * (yT3 - yT2) / w - eps);
+                const inFace4 = (px >= x3 - eps && px <= x4 + eps && py <= yBottom + eps && py >= yT4 - eps);
+                const inRoof  = (px >= x1 - eps && px <= x2 + eps && py <= yT1 + eps && py >= yT1 - slantW - eps);
+
+                if (!inFace1 && !inFace2 && !inFace3 && !inFace4 && !inRoof) return 'OUT';
+
+                if (inFace1 && py <= yT0 + (px - x0) * (yT1 - yT0) / w + g + eps) return 'TAB';
+                if (inFace3 && py <= yT2 + (px - x2) * (yT3 - yT2) / w + g + eps) return 'TAB';
+                if (inFace2 && py <= yT1 + g + eps) return 'TAB';
+                if (inFace4 && py <= yT4 + g + eps) return 'TAB';
+                return 'OK';
+            }
+
+            if (p.mode === 'poly_pyramid') {
+                const { n, a, hPrism, hPyr } = p;
+                const buf = Math.min(1.5, a * 0.1, Math.max(0.5, (hPrism > 0 ? hPrism : 10) * 0.1));
+                const rin = a / (2 * Math.tan(Math.PI / n));
+                const slantL = Math.sqrt(hPyr * hPyr + rin * rin);
+
+                const i = Math.floor(px / a);
+                if (i < 0 || i >= n) return 'OUT';
+
+                const xRel = px - i * a;
+                const xC = xRel - a / 2;
+
+                if (xRel < buf || xRel > a - buf) return 'TAB';
+
+                // 角柱部
+                if (py <= -buf && py >= -hPrism + buf) {
+                    return 'OK';
+                }
+                // 角錐部
+                if (py < -hPrism - buf && py >= -hPrism - slantL + buf) {
+                    const yPyr = -py - hPrism;
+                    const max_y = slantL * (1 - Math.abs(xC) / (a / 2));
+                    if (yPyr > max_y + eps) return 'OUT';
+
+                    const A = 2 * slantL / a;
+                    const dist = Math.abs(A * Math.abs(xC) + yPyr - slantL) / Math.sqrt(A * A + 1);
+                    if (dist >= buf) return 'OK';
+                    return 'TAB';
+                }
+                if (py > -buf && py <= eps) return 'TAB';
+                if (hPrism > 0 && py <= -hPrism + buf && py >= -hPrism - buf) return 'TAB';
+                return 'OUT';
+            }
+
+            if (p.mode === 'hip' || p.mode === 'hip_flat') {
+                const { w, d, h, rh, rz, tw, td } = p;
+                const L1 = Math.sqrt(Math.pow((d - td) / 2 + rz, 2) + rh * rh);
+                const L2 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+                const L3 = Math.sqrt(Math.pow((d - td) / 2 - rz, 2) + rh * rh);
+                const L4 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+
+                const xLeft = g * 3;
+                const xW1 = xLeft + w;
+                const xW2 = xW1 + d;
+                const xW3 = xW2 + w;
+                const xW4 = xW3 + d;
+
+                const yWallTop = g * 3 + Math.max(L1 + td, L2, L3, L4);
+                const yBottom = yWallTop + h;
+
+                function inTrapezoid(x, y, xL, xR, topY, wallY, bottomY, dL, dR) {
+                    if (y > bottomY + eps || y < topY - eps) return false;
+                    if (y >= wallY) {
+                        return x >= xL - eps && x <= xR + eps;
+                    } else {
+                        const denom = Math.max(0.001, wallY - topY);
+                        const t = (wallY - y) / denom;
+                        const minX = xL + t * dL;
+                        const maxX = xR - t * dR;
+                        return x >= minX - eps && x <= maxX - eps;
+                    }
+                }
+
+                function inRectangle(x, y, xL, xR, topY, bottomY) {
+                    return x >= xL - eps && x <= xR + eps && y >= topY - eps && y <= bottomY + eps;
+                }
+
+                const inFace1 = inTrapezoid(px, py, xLeft, xW1, yWallTop - L1, yWallTop, yBottom, (w - tw) / 2, (w - tw) / 2);
+                const inFace2 = inTrapezoid(px, py, xW1, xW2, yWallTop - L2, yWallTop, yBottom, (d - td) / 2 + rz, (d - td) / 2 - rz);
+                const inFace3 = inTrapezoid(px, py, xW2, xW3, yWallTop - L3, yWallTop, yBottom, (w - tw) / 2, (w - tw) / 2);
+                const inFace4 = inTrapezoid(px, py, xW3, xW4, yWallTop - L4, yWallTop, yBottom, (d - td) / 2 - rz, (d - td) / 2 + rz);
+                const inTop = (td > 0 && tw > 0) ? inRectangle(px, py, xLeft + (w - tw) / 2, xW1 - (w - tw) / 2, yWallTop - L1 - td, yWallTop - L1) : false;
+
+                if (!inFace1 && !inFace2 && !inFace3 && !inFace4 && !inTop) return 'OUT';
+
+                let isTab = false;
+                const tabPad = Math.min(g, h * 0.15);
+                if (py > yBottom - tabPad) isTab = true;
+                if (inFace1 && py < yWallTop) {
+                    const t = (yWallTop - py) / Math.max(0.001, L1);
+                    if (px < xLeft + t * (w - tw) / 2 + g || px > xW1 - t * (w - tw) / 2 - g || py < yWallTop - L1 + g) isTab = true;
+                }
+                if (inFace2 && py < yWallTop) {
+                    const t = (yWallTop - py) / Math.max(0.001, L2);
+                    if (px < xW1 + t * ((d - td) / 2 + rz) + g || px > xW2 - t * ((d - td) / 2 - rz) - g || py < yWallTop - L2 + g) isTab = true;
+                }
+                if (inFace3 && py < yWallTop) {
+                    const t = (yWallTop - py) / Math.max(0.001, L3);
+                    if (px < xW2 + t * (w - tw) / 2 + g || px > xW3 - t * (w - tw) / 2 - g || py < yWallTop - L3 + g) isTab = true;
+                }
+                if (inFace4 && py < yWallTop) {
+                    const t = (yWallTop - py) / Math.max(0.001, L4);
+                    if (px < xW3 + t * ((d - td) / 2 - rz) + g || px > xW4 - t * ((d - td) / 2 + rz) - g || py < yWallTop - L4 + g) isTab = true;
+                }
+                if (inTop) {
+                    if (px < xLeft + (w - tw) / 2 + g || px > xW1 - (w - tw) / 2 - g || py < yWallTop - L1 - td + g) isTab = true;
+                }
+
+                return isTab ? 'TAB' : 'OK';
+            }
+
+            return 'OUT';
+        }
+
         let hasOut = false;
         let hasTab = false;
-
         for (let pt of pts) {
-            let s = checkPoint(pt.x, pt.y);
+            const s = checkPoint(pt.x, pt.y);
             if (s === 'OUT') hasOut = true;
             if (s === 'TAB') hasTab = true;
         }
@@ -242,6 +792,278 @@
         return 'OK';
     }
 
+    // ==========================================
+    // 全体寸法に応じた初期配置ターゲットゾーン取得＆自動縮小配置
+    // ==========================================
+    function getDefaultPlacementZone() {
+        const p = getParams();
+        const g = p.g;
+
+        if (p.mode === 'gable' || p.mode === 'gable_asym') {
+            const { w, d, h, rh, rz } = p;
+            const dF = Math.max(0.01, d / 2 - rz);
+            const dB = Math.max(0.01, d / 2 + rz);
+            const max_rl = Math.max(Math.sqrt(dF * dF + rh * rh), Math.sqrt(dB * dB + rh * rh));
+            const yWallTop = g + max_rl;
+            const yBottom = yWallTop + h;
+
+            // 正面壁（面3）を標準配置面とする
+            const xLeft = g;
+            const zoneX = xLeft + w + d;
+            return {
+                cx: zoneX + w / 2,
+                cy: yWallTop + h / 2,
+                bottomY: yBottom,
+                availW: Math.max(1, w * 0.85),
+                availH: Math.max(1, h * 0.85)
+            };
+        }
+
+        if (p.mode === 'shed') {
+            const { w, d, hL, hR } = p;
+            const maxH = Math.max(hL, hR);
+            const slantW = Math.sqrt(w * w + Math.pow(hR - hL, 2));
+            const yBottom = g + slantW + maxH;
+            const minH = Math.min(hL, hR);
+            const usableFace1H = Math.max(0, minH - g);
+
+            // 正面壁（Face1）の有効高さが十分あればFace1、左壁（Face2）の方が明らかに広ければFace2を使用
+            if (usableFace1H >= 6 || usableFace1H >= hL - g) {
+                const effH = Math.max(1, minH * 0.85);
+                return {
+                    cx: g + w / 2,
+                    cy: yBottom - effH / 2,
+                    bottomY: yBottom,
+                    availW: Math.max(1, w * 0.85),
+                    availH: effH
+                };
+            } else {
+                const effH = Math.max(1, hL * 0.85);
+                return {
+                    cx: g + w + d / 2,
+                    cy: yBottom - effH / 2,
+                    bottomY: yBottom,
+                    availW: Math.max(1, d * 0.85),
+                    availH: effH
+                };
+            }
+        }
+
+        if (p.mode === 'poly_pyramid') {
+            const { n, a, hPrism, hPyr } = p;
+            const rin = a / (2 * Math.tan(Math.PI / n));
+            const slantL = Math.sqrt(hPyr * hPyr + rin * rin);
+
+            if (hPrism >= 4) {
+                return {
+                    cx: a / 2,
+                    cy: -hPrism / 2,
+                    bottomY: 0,
+                    availW: Math.max(1, a * 0.8),
+                    availH: Math.max(1, hPrism * 0.8)
+                };
+            } else {
+                // 角柱高さがほぼ0の場合は角錐面の中央に配置
+                return {
+                    cx: a / 2,
+                    cy: -hPrism - slantL * 0.35,
+                    bottomY: -hPrism - slantL * 0.1,
+                    availW: Math.max(1, a * 0.45),
+                    availH: Math.max(1, slantL * 0.4)
+                };
+            }
+        }
+
+        if (p.mode === 'hip' || p.mode === 'hip_flat') {
+            const { w, d, h, rh, rz, tw, td } = p;
+            const L1 = Math.sqrt(Math.pow((d - td) / 2 + rz, 2) + rh * rh);
+            const L2 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+            const L3 = Math.sqrt(Math.pow((d - td) / 2 - rz, 2) + rh * rh);
+            const L4 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+            const yWallTop = g * 3 + Math.max(L1 + td, L2, L3, L4);
+            const yBottom = yWallTop + h;
+            const xLeft = g * 3;
+            const zoneX = xLeft + w + d;
+
+            return {
+                cx: zoneX + w / 2,
+                cy: yWallTop + h / 2,
+                bottomY: yBottom,
+                availW: Math.max(1, w * 0.85),
+                availH: Math.max(1, h * 0.85)
+            };
+        }
+
+        return { cx: 30, cy: 30, bottomY: 50, availW: 20, availH: 20 };
+    }
+
+    function addWindow() {
+        const shape = document.getElementById('win-shape').value;
+        const zone = getDefaultPlacementZone();
+
+        // 全体寸法に合わせて初期配置サイズを自動縮小
+        let winW = Math.min(lastWinSize.w, zone.availW * 0.65);
+        let winH = Math.min(lastWinSize.h, zone.availH * 0.65);
+
+        if (shape === 'round-top' && winH < winW / 2 + 1) {
+            winW = Math.min(winW, (winH - 1) * 2);
+        }
+        winW = Math.max(0.8, winW);
+        winH = Math.max(0.8, winH);
+
+        let proposed = {
+            type: 'window',
+            shape: shape,
+            w: winW,
+            h: winH,
+            x: zone.cx - winW / 2,
+            y: zone.cy - winH / 2,
+            rotation: 0
+        };
+
+        // 確実に配置できるまで段階的に縮小して調整
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const status = checkPlacement(proposed);
+            if (status === 'OK' || (attempt >= 12 && status !== 'OUT')) {
+                break;
+            }
+            proposed.w *= 0.85;
+            proposed.h *= 0.85;
+            proposed.x = zone.cx - proposed.w / 2;
+            proposed.y = zone.cy - proposed.h / 2;
+        }
+
+        if (checkPlacement(proposed) !== 'OUT') {
+            windows.push(proposed);
+        }
+        updateAll();
+    }
+
+    function addDoor() {
+        const shape = document.getElementById('door-shape').value;
+        const dir = document.getElementById('door-dir').value;
+        const zone = getDefaultPlacementZone();
+
+        // 全体寸法に合わせてドアの初期サイズを自動縮小
+        let doorW = Math.min(lastDoorSize.w, zone.availW * 0.60);
+        let doorH = Math.min(lastDoorSize.h, zone.availH * 0.85);
+
+        if (shape === 'round-top' && doorH < doorW / 2 + 1) {
+            doorW = Math.min(doorW, (doorH - 1) * 2);
+        }
+        doorW = Math.max(0.8, doorW);
+        doorH = Math.max(1.0, doorH);
+
+        const bottomOffset = Math.min(1.5, zone.availH * 0.08);
+        let proposed = {
+            type: 'door',
+            shape: shape,
+            dir: dir,
+            w: doorW,
+            h: doorH,
+            x: zone.cx - doorW / 2,
+            y: zone.bottomY - bottomOffset - doorH,
+            rotation: 0
+        };
+
+        // 確実に配置できるまで段階的に縮小・位置調整
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const status = checkPlacement(proposed);
+            if (status === 'OK' || (attempt >= 12 && status !== 'OUT')) {
+                break;
+            }
+            proposed.w *= 0.85;
+            proposed.h *= 0.85;
+            proposed.x = zone.cx - proposed.w / 2;
+            // 底辺に近すぎてはみ出す場合は中央寄せへシフト
+            const targetBottom = zone.bottomY - Math.min(1.0, zone.availH * 0.1);
+            proposed.y = Math.max(zone.cy - proposed.h / 2, targetBottom - proposed.h);
+        }
+
+        if (checkPlacement(proposed) !== 'OUT') {
+            windows.push(proposed);
+        }
+        updateAll();
+    }
+
+    // 形状切り替えや極端な寸法縮小時に既存開口部を枠内へ自動フィット
+    function fitExistingWindowsToCurrentShape() {
+        if (windows.length === 0) return;
+        const zone = getDefaultPlacementZone();
+        for (let i = windows.length - 1; i >= 0; i--) {
+            let win = windows[i];
+            if (checkPlacement(win) === 'OUT') {
+                win.x = zone.cx - win.w / 2;
+                win.y = (win.type === 'door')
+                    ? (zone.bottomY - Math.min(1.0, zone.availH * 0.08) - win.h)
+                    : (zone.cy - win.h / 2);
+
+                for (let attempt = 0; attempt < 20; attempt++) {
+                    if (checkPlacement(win) !== 'OUT') break;
+                    win.w *= 0.85;
+                    win.h *= 0.85;
+                    win.x = zone.cx - win.w / 2;
+                    win.y = zone.cy - win.h / 2;
+                }
+                if (checkPlacement(win) === 'OUT') {
+                    windows.splice(i, 1);
+                }
+            }
+        }
+    }
+
+    function duplicateLast() {
+        if (windows.length === 0) return;
+        const last = windows[windows.length - 1];
+        const offsets = [
+            { dx: 5, dy: 0 },
+            { dx: -5, dy: 0 },
+            { dx: 0, dy: -5 },
+            { dx: 0, dy: 5 },
+            { dx: 3, dy: 3 },
+            { dx: -3, dy: -3 },
+            { dx: 1, dy: 1 }
+        ];
+        for (let off of offsets) {
+            const proposed = { ...last, x: last.x + off.dx, y: last.y + off.dy };
+            if (checkPlacement(proposed) !== 'OUT') {
+                windows.push(proposed);
+                updateAll();
+                return;
+            }
+        }
+        // スペースが狭い場合は同じ位置に複製してドラッグ移動できるようにする
+        const fallback = { ...last };
+        if (checkPlacement(fallback) !== 'OUT') {
+            windows.push(fallback);
+            updateAll();
+        }
+    }
+
+    function removeLastWindow() {
+        if (windows.length > 0) {
+            windows.pop();
+            updateAll();
+        }
+    }
+
+    function clearAllWindows() {
+        if (windows.length > 0) {
+            windows = [];
+            updateAll();
+        }
+    }
+
+    function deleteWindowAtIndex(idx) {
+        if (idx >= 0 && idx < windows.length) {
+            windows.splice(idx, 1);
+            updateAll();
+        }
+    }
+
+    // ==========================================
+    // 開口部のバウンディングボックス・形状頂点計算
+    // ==========================================
     function getBBox(win) {
         const rot = (win.rotation || 0) % 180;
         const bboxW = rot === 0 ? win.w : win.h;
@@ -258,297 +1080,6 @@
             right: bboxX + bboxW,
             bottom: bboxY + bboxH
         };
-    }
-
-    function addWindow() {
-        const winW = lastWinSize.w;
-        const winH = lastWinSize.h;
-        const shape = document.getElementById('win-shape').value;
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const g = 5;
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-
-        const startX = g + w + d + (w / 2) - (winW / 2);
-        const startY = g + rl + (h / 2) - (winH / 2);
-        const proposed = { type: 'window', shape: shape, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
-        }
-        updateAll();
-    }
-
-    function addDoor() {
-        const winW = lastDoorSize.w;
-        const winH = lastDoorSize.h;
-        const shape = document.getElementById('door-shape').value;
-        const dir = document.getElementById('door-dir').value;
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const g = 5;
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-
-        const startX = g + w + d + (w / 2) - (winW / 2);
-        const startY = g + rl + h - winH;
-        const proposed = { type: 'door', shape: shape, dir: dir, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
-        }
-        updateAll();
-    }
-    
-    function duplicateLast() {
-        if (windows.length === 0) return;
-        const last = windows[windows.length - 1];
-        let startX = last.x + 5;
-        let startY = last.y + 5;
-        const proposed = { type: last.type, shape: last.shape, dir: last.dir, w: last.w, h: last.h, x: startX, y: startY, rotation: last.rotation || 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
-        }
-        updateAll();
-    }
-
-    function removeLastWindow() {
-        if (windows.length > 0) {
-            windows.pop();
-            updateAll();
-        }
-    }
-
-    function deleteWindowAtIndex(idx) {
-        if (idx >= 0 && idx < windows.length) {
-            windows.splice(idx, 1);
-            updateAll();
-        }
-    }
-
-    function startDrag(e) {
-        let isControl = false;
-        let targetEl = null;
-
-        if (e.target && e.target.classList) {
-            if (e.target.classList.contains('delete-btn')) { isControl = true; targetEl = e.target; }
-            else if (e.target.classList.contains('resize-handle')) { isControl = true; targetEl = e.target; }
-            else if (e.target.classList.contains('window-rect')) { isControl = true; targetEl = e.target; }
-            else if (e.target.closest && e.target.closest('.move-handle')) { isControl = true; targetEl = e.target.closest('.move-handle'); }
-        }
-
-        if (!isControl) return;
-
-        if (e.cancelable) {
-            e.preventDefault();
-        }
-
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-        if (targetEl.classList.contains('delete-btn')) {
-            e.stopPropagation();
-            const idx = parseInt(targetEl.getAttribute('data-index'));
-            deleteWindowAtIndex(idx);
-            return;
-        }
-
-        if (targetEl.classList.contains('resize-handle')) {
-            e.stopPropagation();
-            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
-            dragInfo.mode = 'resize';
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            let win = windows[dragInfo.index];
-            
-            dragInfo.offsetX = (clientX - CTM.e) / CTM.a; 
-            dragInfo.offsetY = (clientY - CTM.f) / CTM.d; 
-            dragInfo.startW = win.w;
-            dragInfo.startH = win.h;
-            dragInfo.startClientX = clientX;
-            dragInfo.startClientY = clientY;
-        }
-        else if (targetEl.classList.contains('window-rect') || targetEl.classList.contains('move-handle')) {
-            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
-            dragInfo.mode = 'move';
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            let win = windows[dragInfo.index];
-            
-            dragInfo.offsetX = (clientX - CTM.e) / CTM.a - win.x;
-            dragInfo.offsetY = (clientY - CTM.f) / CTM.d - win.y;
-            dragInfo.startClientX = clientX;
-            dragInfo.startClientY = clientY;
-        }
-    }
-    
-    function moveDrag(e) {
-        if (dragInfo.index >= 0) {
-            if (e.cancelable) e.preventDefault();
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            
-            let currentMouseX = (clientX - CTM.e) / CTM.a;
-            let currentMouseY = (clientY - CTM.f) / CTM.d;
-            let win = windows[dragInfo.index];
-            
-            if (dragInfo.mode === 'move') {
-                let newX = currentMouseX - dragInfo.offsetX;
-                let newY = currentMouseY - dragInfo.offsetY;
-                
-                snapGuides = { x: [], y: [] };
-                const snapThreshold = 1;
-                
-                let curBox = getBBox({ ...win, x: newX, y: newY });
-
-                windows.forEach((otherWin, idx) => {
-                    if (idx === dragInfo.index) return;
-                    let oBox = getBBox(otherWin);
-
-                    const xAligns = [
-                        { cur: curBox.x, other: oBox.x, offset: 0 },
-                        { cur: curBox.x, other: oBox.right, offset: 0 },
-                        { cur: curBox.cx, other: oBox.cx, offset: curBox.w / 2 },
-                        { cur: curBox.right, other: oBox.x, offset: curBox.w },
-                        { cur: curBox.right, other: oBox.right, offset: curBox.w }
-                    ];
-
-                    for (let align of xAligns) {
-                        if (Math.abs(align.cur - align.other) < snapThreshold) {
-                            newX = align.other - (align.cur - curBox.x);
-                            snapGuides.x.push(align.other);
-                            break;
-                        }
-                    }
-
-                    const yAligns = [
-                        { cur: curBox.y, other: oBox.y, offset: 0 },
-                        { cur: curBox.y, other: oBox.bottom, offset: 0 },
-                        { cur: curBox.cy, other: oBox.cy, offset: curBox.h / 2 },
-                        { cur: curBox.bottom, other: oBox.y, offset: curBox.h },
-                        { cur: curBox.bottom, other: oBox.bottom, offset: curBox.h }
-                    ];
-
-                    for (let align of yAligns) {
-                        if (Math.abs(align.cur - align.other) < snapThreshold) {
-                            newY = align.other - (align.cur - curBox.y);
-                            snapGuides.y.push(align.other);
-                            break;
-                        }
-                    }
-                });
-
-                let proposed = { ...win, x: newX, y: newY };
-                
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.x = newX; win.y = newY;
-                } else {
-                    let statusX = checkPlacement({ ...win, x: newX });
-                    let statusY = checkPlacement({ ...win, y: newY });
-                    
-                    if (statusX !== 'OUT') { win.x = newX; }
-                    if (statusY !== 'OUT') { win.y = newY; }
-                }
-                if (is3DInitialized) { updateAll(); } else { generateSVG(); }
-
-            } else if (dragInfo.mode === 'resize') {
-                snapGuides = { x: [], y: [] };
-                let newW = dragInfo.startW + (currentMouseX - dragInfo.offsetX);
-                let newH = dragInfo.startH + (currentMouseY - dragInfo.offsetY);
-                if (win.shape === 'round-top') {
-                    newW = Math.max(4, newW);
-                    newH = Math.max(newW / 2 + 2, newH); 
-                } else if (win.shape === 'grid2x2') {
-                    newW = Math.max(6, newW);
-                    newH = Math.max(6, newH);
-                } else {
-                    newW = Math.max(3, newW);
-                    newH = Math.max(3, newH);
-                }
-                
-                let proposed = { ...win, w: newW, h: newH };
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.w = newW; win.h = newH;
-                    if (win.type === 'door') lastDoorSize = { w: newW, h: newH };
-                    else lastWinSize = { w: newW, h: newH };
-                }
-                if (is3DInitialized) { updateAll(); } else { generateSVG(); }
-            }
-        }
-    }
-    
-    function endDrag(e) { 
-        if (dragInfo.index >= 0 && dragInfo.mode === 'move') {
-            const clientX = e && e.changedTouches ? e.changedTouches[0].clientX : (e ? e.clientX : dragInfo.startClientX);
-            const clientY = e && e.changedTouches ? e.changedTouches[0].clientY : (e ? e.clientY : dragInfo.startClientY);
-            const dist = Math.hypot(clientX - dragInfo.startClientX, clientY - dragInfo.startClientY);
-            
-            if (dist < 5) {
-                let win = windows[dragInfo.index];
-                let proposed = { ...win, rotation: ((win.rotation || 0) + 270) % 360 };
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.rotation = proposed.rotation;
-                }
-            }
-        }
-        dragInfo.index = -1; 
-        dragInfo.mode = null; 
-        snapGuides = { x: [], y: [] };
-        updateAll();
-    }
-
-    document.addEventListener('mousedown', startDrag, { passive: false });
-    document.addEventListener('mousemove', moveDrag, { passive: false });
-    document.addEventListener('mouseup', endDrag);
-    document.addEventListener('touchstart', startDrag, { passive: false });
-    document.addEventListener('touchmove', moveDrag, { passive: false });
-    document.addEventListener('touchend', endDrag);
-
-    function checkAndInit() {
-        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls !== 'undefined') {
-            try { init3D(); } catch (e) { console.error("3D初期化エラー:", e); }
-            updateAll();
-        } else {
-            setTimeout(checkAndInit, 100);
-        }
-    }
-    checkAndInit();
-
-    function updateAll() {
-        const wInput = document.getElementById('pc-width');
-        const dInput = document.getElementById('pc-depth');
-        const hInput = document.getElementById('pc-wallHeight');
-        const rhInput = document.getElementById('pc-roofHeight');
-        
-        const w = Math.max(1, parseFloat(wInput.value) || 1);
-        const d = Math.max(1, parseFloat(dInput.value) || 1);
-        const h = Math.max(1, parseFloat(hInput.value) || 1);
-        const rh = Math.max(1, parseFloat(rhInput.value) || 1);
-
-        const g = 5;
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-        
-        // 寸法表示の更新
-        const flatW = g + 2 * w + 2 * d; 
-        const flatH = g + rl + h;
-        const totalH = h + rh;
-
-        const flatSizeEl = document.getElementById('flat-size');
-        const assembledSizeEl = document.getElementById('assembled-size');
-        if(flatSizeEl) flatSizeEl.innerText = `${flatH.toFixed(1)} × ${flatW.toFixed(1)}`;
-        if(assembledSizeEl) assembledSizeEl.innerText = `${d.toFixed(1)} × ${w.toFixed(1)} × ${totalH.toFixed(1)}`;
-
-        try { generateSVG(); } 
-        catch (e) { document.getElementById('svg-preview').innerHTML = "<p style='color:red;'>展開図の生成に失敗しました。</p>"; }
-
-        try { if (is3DInitialized) update3D(); } 
-        catch (e) { console.error("3D更新エラー:", e); }
     }
 
     function getTransformedPoints(win) {
@@ -572,7 +1103,7 @@
         let extraPaths = [];
 
         if (win.shape === 'diamond') {
-            let rawMain = [
+            const rawMain = [
                 { x: cx, y: win.y },
                 { x: win.x + win.w, y: cy },
                 { x: cx, y: win.y + win.h },
@@ -582,9 +1113,7 @@
             mainPts = rawMain.map(p => rot(p.x, p.y));
         } else if (win.shape === 'grid2x2') {
             const wx = win.x, wy = win.y, ww = win.w, wh = win.h;
-            
-            const gap = Math.min(Math.min(ww, wh) * 0.3, Math.max(0.8, Math.min(ww, wh) * 0.12));
-
+            const gap = Math.min(Math.min(ww, wh) * 0.3, Math.max(0.5, Math.min(ww, wh) * 0.12));
             const cellW = (ww - gap) / 2;
             const cellH = (wh - gap) / 2;
 
@@ -597,25 +1126,22 @@
                 ];
 
                 rects.forEach((r, idx) => {
-                    let pts = [
-                        {x: r.x, y: r.y},
-                        {x: r.x + cellW, y: r.y},
-                        {x: r.x + cellW, y: r.y + cellH},
-                        {x: r.x, y: r.y + cellH},
-                        {x: r.x, y: r.y}
+                    const pts = [
+                        { x: r.x, y: r.y },
+                        { x: r.x + cellW, y: r.y },
+                        { x: r.x + cellW, y: r.y + cellH },
+                        { x: r.x, y: r.y + cellH },
+                        { x: r.x, y: r.y }
                     ].map(p => rot(p.x, p.y));
 
-                    if (idx === 0) {
-                        mainPts = pts;
-                    } else {
-                        extraPaths.push(pts);
-                    }
+                    if (idx === 0) mainPts = pts;
+                    else extraPaths.push(pts);
                 });
             }
         } else if (win.shape === 'circle') {
             const rx = win.w / 2;
             const ry = win.h / 2;
-            let rawMain = [];
+            const rawMain = [];
             const steps = 32;
             for (let i = 0; i <= steps; i++) {
                 const theta = (i / steps) * 2 * Math.PI;
@@ -632,58 +1158,58 @@
 
             if (win.type === 'door') {
                 if (win.dir === 'left') {
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = (i/16) * Math.PI;
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
+                    rawMain.push({ x: win.x, y: win.y + win.h }, { x: win.x + win.w, y: win.y + win.h }, { x: win.x + win.w, y: win.y + r });
+                    for (let i = 0; i <= 16; i++) {
+                        const theta = (i / 16) * Math.PI;
+                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) });
                     }
-                    rawHinge.push({x: win.x, y: win.y+r}, {x: win.x, y: win.y+win.h});
+                    rawHinge.push({ x: win.x, y: win.y + r }, { x: win.x, y: win.y + win.h });
                 } else if (win.dir === 'right') {
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = Math.PI - (i/16) * Math.PI; 
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
+                    rawMain.push({ x: win.x + win.w, y: win.y + win.h }, { x: win.x, y: win.y + win.h }, { x: win.x, y: win.y + r });
+                    for (let i = 0; i <= 16; i++) {
+                        const theta = Math.PI - (i / 16) * Math.PI;
+                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) });
                     }
-                    rawHinge.push({x: win.x+win.w, y: win.y+r}, {x: win.x+win.w, y: win.y+win.h});
-                } else { 
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = Math.PI - (i/16) * Math.PI; 
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
+                    rawHinge.push({ x: win.x + win.w, y: win.y + r }, { x: win.x + win.w, y: win.y + win.h });
+                } else {
+                    rawMain.push({ x: win.x, y: win.y + win.h }, { x: win.x, y: win.y + r });
+                    for (let i = 0; i <= 16; i++) {
+                        const theta = Math.PI - (i / 16) * Math.PI;
+                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) });
                     }
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h});
-                    rawHinge.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h});
+                    rawMain.push({ x: win.x + win.w, y: win.y + win.h });
+                    rawHinge.push({ x: win.x, y: win.y + win.h }, { x: win.x + win.w, y: win.y + win.h });
                 }
-            } else { 
-                rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y+r});
-                for(let i=0; i<=16; i++){
-                    const theta = (i/16) * Math.PI;
-                    rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
+            } else {
+                rawMain.push({ x: win.x, y: win.y + win.h }, { x: win.x + win.w, y: win.y + win.h }, { x: win.x + win.w, y: win.y + r });
+                for (let i = 0; i <= 16; i++) {
+                    const theta = (i / 16) * Math.PI;
+                    rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) });
                 }
-                rawMain.push({x: win.x, y: win.y+win.h});
+                rawMain.push({ x: win.x, y: win.y + win.h });
             }
 
             mainPts = rawMain.map(p => rot(p.x, p.y));
             hingePts = rawHinge.map(p => rot(p.x, p.y));
-        } else { 
+        } else {
             let rawMain = [];
             let rawHinge = [];
 
             if (win.type === 'door') {
                 if (win.dir === 'left') {
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y}, {x: win.x, y: win.y});
-                    rawHinge.push({x: win.x, y: win.y}, {x: win.x, y: win.y+win.h});
+                    rawMain.push({ x: win.x, y: win.y + win.h }, { x: win.x + win.w, y: win.y + win.h }, { x: win.x + win.w, y: win.y }, { x: win.x, y: win.y });
+                    rawHinge.push({ x: win.x, y: win.y }, { x: win.x, y: win.y + win.h });
                 } else if (win.dir === 'right') {
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y});
-                    rawHinge.push({x: win.x+win.w, y: win.y}, {x: win.x+win.w, y: win.y+win.h});
-                } else { 
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y}, {x: win.x+win.w, y: win.y+win.h});
-                    rawHinge.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h});
+                    rawMain.push({ x: win.x + win.w, y: win.y + win.h }, { x: win.x, y: win.y + win.h }, { x: win.x, y: win.y }, { x: win.x + win.w, y: win.y });
+                    rawHinge.push({ x: win.x + win.w, y: win.y }, { x: win.x + win.w, y: win.y + win.h });
+                } else {
+                    rawMain.push({ x: win.x, y: win.y + win.h }, { x: win.x, y: win.y }, { x: win.x + win.w, y: win.y }, { x: win.x + win.w, y: win.y + win.h });
+                    rawHinge.push({ x: win.x, y: win.y + win.h }, { x: win.x + win.w, y: win.y + win.h });
                 }
-            } else { 
+            } else {
                 rawMain = [
-                    {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y}, 
-                    {x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}
+                    { x: win.x, y: win.y }, { x: win.x + win.w, y: win.y },
+                    { x: win.x + win.w, y: win.y + win.h }, { x: win.x, y: win.y + win.h }, { x: win.x, y: win.y }
                 ];
             }
 
@@ -694,59 +1220,578 @@
         return { mainPts, hingePts, extraPaths };
     }
 
-    function generateSVG() {
-        const wInput = document.getElementById('pc-width');
-        const dInput = document.getElementById('pc-depth');
-        const hInput = document.getElementById('pc-wallHeight');
-        const rhInput = document.getElementById('pc-roofHeight');
+    // ==========================================
+    // 2D SVG 上のドラッグ・リサイズ・回転・削除操作
+    // ==========================================
+    function startDrag(e) {
+        let targetEl = null;
+
+        if (e.target && e.target.classList) {
+            if (e.target.classList.contains('delete-btn')) targetEl = e.target;
+            else if (e.target.classList.contains('resize-handle')) targetEl = e.target;
+            else if (e.target.classList.contains('window-rect')) targetEl = e.target;
+            else if (e.target.closest && e.target.closest('.move-handle')) targetEl = e.target.closest('.move-handle');
+        }
+
+        if (!targetEl) return;
+        if (e.cancelable) e.preventDefault();
+
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        if (targetEl.classList.contains('delete-btn')) {
+            e.stopPropagation();
+            const idx = parseInt(targetEl.getAttribute('data-index'));
+            deleteWindowAtIndex(idx);
+            return;
+        }
+
+        const svg = document.getElementById('papercraft-svg');
+        if (!svg) return;
+        const baseGroup = svg.querySelector('g#base-lines');
+        const CTM = baseGroup.getScreenCTM();
+        dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
+        const win = windows[dragInfo.index];
+
+        if (targetEl.classList.contains('resize-handle')) {
+            e.stopPropagation();
+            dragInfo.mode = 'resize';
+            dragInfo.offsetX = (clientX - CTM.e) / CTM.a;
+            dragInfo.offsetY = (clientY - CTM.f) / CTM.d;
+            dragInfo.startMouseX = dragInfo.offsetX;
+            dragInfo.startMouseY = dragInfo.offsetY;
+            dragInfo.startW = win.w;
+            dragInfo.startH = win.h;
+            dragInfo.startClientX = clientX;
+            dragInfo.startClientY = clientY;
+        } else {
+            dragInfo.mode = 'move';
+            dragInfo.offsetX = (clientX - CTM.e) / CTM.a - win.x;
+            dragInfo.offsetY = (clientY - CTM.f) / CTM.d - win.y;
+            dragInfo.startClientX = clientX;
+            dragInfo.startClientY = clientY;
+        }
+    }
+
+    function moveDrag(e) {
+        if (dragInfo.index < 0) return;
+        if (e.cancelable) e.preventDefault();
+
+        const svg = document.getElementById('papercraft-svg');
+        if (!svg) return;
+        const CTM = svg.querySelector('g#base-lines').getScreenCTM();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        const currentMouseX = (clientX - CTM.e) / CTM.a;
+        const currentMouseY = (clientY - CTM.f) / CTM.d;
+        const win = windows[dragInfo.index];
+
+        if (dragInfo.mode === 'move') {
+            let newX = currentMouseX - dragInfo.offsetX;
+            let newY = currentMouseY - dragInfo.offsetY;
+
+            snapGuides = { x: [], y: [] };
+            const snapThreshold = 1.2;
+            const curBox = getBBox({ ...win, x: newX, y: newY });
+
+            windows.forEach((otherWin, idx) => {
+                if (idx === dragInfo.index) return;
+                const oBox = getBBox(otherWin);
+
+                const xAligns = [
+                    { cur: curBox.x, other: oBox.x },
+                    { cur: curBox.x, other: oBox.right },
+                    { cur: curBox.cx, other: oBox.cx },
+                    { cur: curBox.right, other: oBox.x },
+                    { cur: curBox.right, other: oBox.right }
+                ];
+                for (let align of xAligns) {
+                    if (Math.abs(align.cur - align.other) < snapThreshold) {
+                        newX -= (align.cur - align.other);
+                        snapGuides.x.push(align.other);
+                        break;
+                    }
+                }
+
+                const yAligns = [
+                    { cur: curBox.y, other: oBox.y },
+                    { cur: curBox.y, other: oBox.bottom },
+                    { cur: curBox.cy, other: oBox.cy },
+                    { cur: curBox.bottom, other: oBox.y },
+                    { cur: curBox.bottom, other: oBox.bottom }
+                ];
+                for (let align of yAligns) {
+                    if (Math.abs(align.cur - align.other) < snapThreshold) {
+                        newY -= (align.cur - align.other);
+                        snapGuides.y.push(align.other);
+                        break;
+                    }
+                }
+            });
+
+            const proposed = { ...win, x: newX, y: newY };
+            if (checkPlacement(proposed) !== 'OUT') {
+                win.x = newX;
+                win.y = newY;
+            } else {
+                if (checkPlacement({ ...win, x: newX }) !== 'OUT') win.x = newX;
+                if (checkPlacement({ ...win, y: newY }) !== 'OUT') win.y = newY;
+            }
+            if (is3DInitialized) updateAll();
+            else generateSVG();
+
+        } else if (dragInfo.mode === 'resize') {
+            snapGuides = { x: [], y: [] };
+            const deltaX = currentMouseX - dragInfo.startMouseX;
+            const deltaY = currentMouseY - dragInfo.startMouseY;
+
+            // 回転状態を考慮してローカル幅・高さの増分を算出
+            const rad = ((win.rotation || 0) * Math.PI) / 180;
+            const cos = Math.cos(-rad);
+            const sin = Math.sin(-rad);
+            const deltaW = deltaX * cos - deltaY * sin;
+            const deltaH = deltaX * sin + deltaY * cos;
+
+            let newW = dragInfo.startW + deltaW;
+            let newH = dragInfo.startH + deltaH;
+
+            if (win.shape === 'round-top') {
+                newW = Math.max(1.5, newW);
+                newH = Math.max(newW / 2 + 0.8, newH);
+            } else if (win.shape === 'grid2x2') {
+                newW = Math.max(2, newW);
+                newH = Math.max(2, newH);
+            } else {
+                newW = Math.max(1.5, newW);
+                newH = Math.max(1.5, newH);
+            }
+
+            const proposed = { ...win, w: newW, h: newH };
+            if (checkPlacement(proposed) !== 'OUT') {
+                win.w = newW;
+                win.h = newH;
+                if (win.type === 'door') lastDoorSize = { w: newW, h: newH };
+                else lastWinSize = { w: newW, h: newH };
+            }
+            if (is3DInitialized) updateAll();
+            else generateSVG();
+        }
+    }
+
+    function endDrag(e) {
+        if (dragInfo.index >= 0 && dragInfo.mode === 'move') {
+            const clientX = e && e.changedTouches ? e.changedTouches[0].clientX : (e ? e.clientX : dragInfo.startClientX);
+            const clientY = e && e.changedTouches ? e.changedTouches[0].clientY : (e ? e.clientY : dragInfo.startClientY);
+            const dist = Math.hypot(clientX - dragInfo.startClientX, clientY - dragInfo.startClientY);
+
+            if (dist < 5) {
+                const win = windows[dragInfo.index];
+                const proposed = { ...win, rotation: ((win.rotation || 0) + 270) % 360 };
+                if (checkPlacement(proposed) !== 'OUT') {
+                    win.rotation = proposed.rotation;
+                }
+            }
+        }
+        if (dragInfo.index >= 0) {
+            dragInfo.index = -1;
+            dragInfo.mode = null;
+            snapGuides = { x: [], y: [] };
+            updateAll();
+        }
+    }
+
+    document.addEventListener('mousedown', startDrag, { passive: false });
+    document.addEventListener('mousemove', moveDrag, { passive: false });
+    document.addEventListener('mouseup', endDrag);
+    document.addEventListener('touchstart', startDrag, { passive: false });
+    document.addEventListener('touchmove', moveDrag, { passive: false });
+    document.addEventListener('touchend', endDrag);
+
+    // ==========================================
+    // 展開図幾何計算 (6形状すべて対応・のり代幅5mm・角度スライダー対応)
+    // ==========================================
+    function computeNetGeometry() {
+        const p = getParams();
+        const g = p.g; // 5mm固定
+        const rad = (p.angleDeg * Math.PI) / 180;
+        const tanA = Math.tan(rad);
+
+        let cutPath = "";
+        let foldPath = "";
+        let flatW = 0;
+        let flatH = 0;
+        let assembledText = "";
+        let bounds = { minX: 0, minY: 0, maxX: 100, maxY: 100 };
+
+        if (p.mode === 'gable' || p.mode === 'gable_asym') {
+            const { w, d, h, rh, rz } = p;
+            const dF = Math.max(0.01, d / 2 - rz);
+            const dB = Math.max(0.01, d / 2 + rz);
+            const rLenF = Math.sqrt(dF * dF + rh * rh);
+            const rLenB = Math.sqrt(dB * dB + rh * rh);
+            const max_rl = Math.max(rLenF, rLenB);
+
+            const rl_1 = rLenB;
+            const rl_3 = rLenF;
+
+            // のり代角度スライダーによる切り落とし量計算（辺の長さの45%を上限に安全クランプ）
+            const cutTop1 = Math.min(g * tanA, w * 0.45);
+            const cutR1_top = Math.min(g * tanA, rl_1 * 0.45);
+            const minCutR1 = Math.min(g * (rh / dB), rl_1 * 0.45);
+            const cutR1_bot = Math.max(cutR1_top, minCutR1);
+
+            const cutR3_top = Math.min(g * tanA, rl_3 * 0.45);
+            const minCutR3 = Math.min(g * (rh / dF), rl_3 * 0.45);
+            const cutR3_bot = Math.max(cutR3_top, minCutR3);
+
+            const cutW4 = Math.min(g * tanA, h * 0.45);
+
+            const xLeft = g;
+            const xW1 = xLeft + w;
+            const xW2 = xW1 + d;
+            const xW3 = xW2 + w;
+            const xW4 = xW3 + d;
+
+            const yRoofTop1 = max_rl - rl_1 + g;
+            const yRoofTop3 = max_rl - rl_3 + g;
+            const yWallTop = g + max_rl;
+            const yBottom = yWallTop + h;
+            const yTrianglePeak = yWallTop - rh;
+
+            const peak2_x = xW1 + d / 2 + rz;
+            const peak4_x = xW3 + d / 2 - rz;
+
+            cutPath = `
+                M ${xLeft} ${yBottom} L ${xLeft} ${yWallTop}
+                L ${xLeft - g} ${yWallTop - cutR1_bot} L ${xLeft - g} ${yRoofTop1 + cutR1_top}
+                L ${xLeft} ${yRoofTop1} L ${xLeft + cutTop1} ${yRoofTop1 - g} L ${xW1 - cutTop1} ${yRoofTop1 - g}
+                L ${xW1} ${yRoofTop1} L ${xW1 + g} ${yRoofTop1 + cutR1_top}
+                L ${xW1 + g} ${yWallTop - cutR1_bot} L ${xW1} ${yWallTop}
+                L ${peak2_x} ${yTrianglePeak} L ${xW2} ${yWallTop}
+                L ${xW2 - g} ${yWallTop - cutR3_bot} L ${xW2 - g} ${yRoofTop3 + cutR3_top}
+                L ${xW2} ${yRoofTop3} L ${xW3} ${yRoofTop3}
+                L ${xW3 + g} ${yRoofTop3 + cutR3_top}
+                L ${xW3 + g} ${yWallTop - cutR3_bot} L ${xW3} ${yWallTop}
+                L ${peak4_x} ${yTrianglePeak} L ${xW4} ${yWallTop}
+                L ${xW4 + g} ${yWallTop + cutW4} L ${xW4 + g} ${yBottom - cutW4}
+                L ${xW4} ${yBottom} Z
+            `;
+
+            foldPath = `
+                M ${xW1} ${yBottom} L ${xW1} ${yWallTop} M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
+                M ${xW3} ${yBottom} L ${xW3} ${yWallTop} M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
+                M ${xLeft} ${yWallTop} L ${xW1} ${yWallTop} M ${xW2} ${yWallTop} L ${xW3} ${yWallTop}
+                M ${xLeft} ${yRoofTop1} L ${xLeft} ${yWallTop} M ${xW1} ${yRoofTop1} L ${xW1} ${yWallTop}
+                M ${xW2} ${yRoofTop3} L ${xW2} ${yWallTop} M ${xW3} ${yRoofTop3} L ${xW3} ${yWallTop}
+                M ${xLeft} ${yRoofTop1} L ${xW1} ${yRoofTop1}
+            `;
+
+            flatW = g + 2 * w + 2 * d;
+            flatH = g + max_rl + h;
+            assembledText = `奥ゆき${d.toFixed(1)} × 幅${w.toFixed(1)} × 高さ${(h + rh).toFixed(1)}`;
+            bounds = { minX: 0, minY: Math.min(0, yRoofTop1 - g), maxX: xW4 + g, maxY: yBottom };
+        }
+        else if (p.mode === 'shed') {
+            const { w, d, hL, hR } = p;
+            const maxH = Math.max(hL, hR);
+            const slantW = Math.sqrt(w * w + Math.pow(hR - hL, 2));
+
+            const c_s = Math.min(g * tanA, slantW * 0.45);
+            const c_d = Math.min(g * tanA, d * 0.45);
+            const c_h = Math.min(g * tanA, hR * 0.45);
+
+            const yBottom = g + slantW + maxH;
+            const x0 = g;
+            const x1 = x0 + w;
+            const x2 = x1 + d;
+            const x3 = x2 + w;
+            const x4 = x3 + d;
+
+            const yT0 = yBottom - hR;
+            const yT1 = yBottom - hL;
+            const yT2 = yBottom - hL;
+            const yT3 = yBottom - hR;
+            const yT4 = yBottom - hR;
+
+            cutPath = `
+                M ${x0} ${yBottom}
+                L ${x0} ${yT0}
+                L ${x1} ${yT1}
+                L ${x1 - g} ${yT1 - c_s}
+                L ${x1 - g} ${yT1 - slantW + c_s}
+                L ${x1} ${yT1 - slantW}
+                L ${x1 + c_d} ${yT1 - slantW - g}
+                L ${x2 - c_d} ${yT1 - slantW - g}
+                L ${x2} ${yT2 - slantW}
+                L ${x2 + g} ${yT2 - slantW + c_s}
+                L ${x2 + g} ${yT2 - c_s}
+                L ${x2} ${yT2}
+                L ${x3} ${yT3}
+                L ${x4} ${yT4}
+                L ${x4 + g} ${yT4 + c_h}
+                L ${x4 + g} ${yBottom - c_h}
+                L ${x4} ${yBottom} Z
+            `;
+
+            foldPath = `
+                M ${x1} ${yBottom} L ${x1} ${yT1}
+                M ${x2} ${yBottom} L ${x2} ${yT2}
+                M ${x3} ${yBottom} L ${x3} ${yT3}
+                M ${x1} ${yT1} L ${x2} ${yT2}
+                M ${x1} ${yT1} L ${x1} ${yT1 - slantW}
+                M ${x1} ${yT1 - slantW} L ${x2} ${yT2 - slantW}
+                M ${x2} ${yT2 - slantW} L ${x2} ${yT2}
+                M ${x4} ${yBottom} L ${x4} ${yT4}
+            `;
+
+            flatW = 2 * w + 2 * d + g;
+            flatH = g + slantW + hL;
+            assembledText = `奥ゆき${w.toFixed(1)} × 幅${d.toFixed(1)} × 最大高さ${maxH.toFixed(1)}`;
+            bounds = {
+                minX: Math.min(0, x1 - g),
+                minY: Math.min(0, yT1 - slantW - g),
+                maxX: x4 + g,
+                maxY: yBottom
+            };
+        }
+        else if (p.mode === 'poly_pyramid') {
+            const { n, a, hPrism, hPyr } = p;
+            const rin = a / (2 * Math.tan(Math.PI / n));
+            const slantL = Math.sqrt(hPyr * hPyr + rin * rin);
+
+            function getParallelTabPoints(p1, p2, targetWidth, angleStartDeg, angleEndDeg) {
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.hypot(dx, dy);
+                if (len === 0) return [p1, p1];
+
+                const dirX = dx / len, dirY = dy / len;
+                const normX = -dirY, normY = dirX;
+
+                const tanStart = Math.tan(angleStartDeg * Math.PI / 180);
+                const tanEnd = Math.tan(angleEndDeg * Math.PI / 180);
+                let insetStart = targetWidth * tanStart;
+                let insetEnd = targetWidth * tanEnd;
+                let actualWidth = targetWidth;
+
+                if (insetStart + insetEnd > len) {
+                    actualWidth = len / Math.max(0.001, tanStart + tanEnd);
+                    insetStart = actualWidth * tanStart;
+                    insetEnd = actualWidth * tanEnd;
+                }
+
+                const outerP1 = { x: p1.x + normX * actualWidth + dirX * insetStart, y: p1.y + normY * actualWidth + dirY * insetStart };
+                const outerP2 = { x: p2.x + normX * actualWidth - dirX * insetEnd,   y: p2.y + normY * actualWidth - dirY * insetEnd };
+                return [outerP1, outerP2];
+            }
+
+            const WallBottoms = [], WallTops = [], Apexes = [];
+            for (let i = 0; i <= n; i++) {
+                WallBottoms.push({ x: i * a, y: 0 });
+                WallTops.push({ x: i * a, y: -hPrism });
+            }
+            for (let i = 0; i < n; i++) {
+                Apexes.push({ x: (i + 0.5) * a, y: -hPrism - slantL });
+            }
+
+            let cutSegs = [];
+            let foldSegs = [];
+            function addC(p1, p2) { cutSegs.push([p1, p2]); }
+            function addF(p1, p2) { foldSegs.push([p1, p2]); }
+            function addT(p1, p2) {
+                const pts = getParallelTabPoints(p1, p2, g, p.angleDeg, p.angleDeg);
+                addC(p1, pts[0]);
+                addC(pts[0], pts[1]);
+                addC(pts[1], p2);
+                addF(p1, p2);
+            }
+
+            for (let i = 0; i < n; i++) addC(WallBottoms[i], WallBottoms[i + 1]);
+            if (hPrism > 0) {
+                addT(WallBottoms[n], WallTops[n]);
+            }
+            for (let i = 0; i < n; i++) {
+                addT(WallTops[i + 1], Apexes[i]);
+                addC(Apexes[i], WallTops[i]);
+                if (hPrism > 0) addF(WallTops[i], WallTops[i + 1]);
+            }
+            if (hPrism > 0) {
+                addC(WallTops[0], WallBottoms[0]);
+                for (let i = 1; i < n; i++) addF(WallBottoms[i], WallTops[i]);
+            }
+
+            let bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+            [...cutSegs, ...foldSegs].forEach(seg => {
+                cutPath += "";
+                bMinX = Math.min(bMinX, seg[0].x, seg[1].x);
+                bMinY = Math.min(bMinY, seg[0].y, seg[1].y);
+                bMaxX = Math.max(bMaxX, seg[0].x, seg[1].x);
+                bMaxY = Math.max(bMaxY, seg[0].y, seg[1].y);
+            });
+
+            cutPath = cutSegs.map(s => `M ${s[0].x.toFixed(4)} ${s[0].y.toFixed(4)} L ${s[1].x.toFixed(4)} ${s[1].y.toFixed(4)}`).join(" ");
+            foldPath = foldSegs.map(s => `M ${s[0].x.toFixed(4)} ${s[0].y.toFixed(4)} L ${s[1].x.toFixed(4)} ${s[1].y.toFixed(4)}`).join(" ");
+
+            flatW = bMaxX - bMinX;
+            flatH = bMaxY - bMinY;
+
+            const rout = a / (2 * Math.sin(Math.PI / n));
+            let minX_3D = Infinity, maxX_3D = -Infinity, minZ_3D = Infinity, maxZ_3D = -Infinity;
+            for (let i = 0; i < n; i++) {
+                const angle = Math.PI / n + i * 2 * Math.PI / n;
+                const x3d = rout * Math.cos(angle);
+                const z3d = rout * Math.sin(angle);
+                minX_3D = Math.min(minX_3D, x3d);
+                maxX_3D = Math.max(maxX_3D, x3d);
+                minZ_3D = Math.min(minZ_3D, z3d);
+                maxZ_3D = Math.max(maxZ_3D, z3d);
+            }
+            assembledText = `タテ${(maxZ_3D - minZ_3D).toFixed(1)} × ヨコ${(maxX_3D - minX_3D).toFixed(1)} × 高さ${(hPrism + hPyr).toFixed(1)}`;
+            bounds = { minX: bMinX, minY: bMinY, maxX: bMaxX, maxY: bMaxY };
+        }
+        else if (p.mode === 'hip' || p.mode === 'hip_flat') {
+            const { w, d, h, rh, rz, tw, td } = p;
+            const L1 = Math.sqrt(Math.pow((d - td) / 2 + rz, 2) + rh * rh);
+            const L2 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+            const L3 = Math.sqrt(Math.pow((d - td) / 2 - rz, 2) + rh * rh);
+            const L4 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+
+            const xLeft = g * 3;
+            const xW1 = xLeft + w;
+            const xW2 = xW1 + d;
+            const xW3 = xW2 + w;
+            const xW4 = xW3 + d;
+
+            const yWallTop = g * 3 + Math.max(L1 + td, L2, L3, L4);
+            const yBottom = yWallTop + h;
+
+            const pRoof1L = { x: xLeft + (w - tw) / 2, y: yWallTop - L1 };
+            const pRoof1R = { x: xW1 - (w - tw) / 2, y: yWallTop - L1 };
+
+            const pRoof2L = { x: xW1 + (d - td) / 2 + rz, y: yWallTop - L2 };
+            const pRoof2R = { x: xW2 - ((d - td) / 2 - rz), y: yWallTop - L2 };
+
+            const pRoof3L = { x: xW2 + (w - tw) / 2, y: yWallTop - L3 };
+            const pRoof3R = { x: xW3 - (w - tw) / 2, y: yWallTop - L3 };
+
+            const pRoof4L = { x: xW3 + (d - td) / 2 - rz, y: yWallTop - L4 };
+            const pRoof4R = { x: xW4 - ((d - td) / 2 + rz), y: yWallTop - L4 };
+
+            const pTopL = { x: pRoof1L.x, y: pRoof1L.y - td };
+            const pTopR = { x: pRoof1R.x, y: pRoof1R.y - td };
+
+            function drawTab(p1, p2, gVal, angleDeg) {
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.hypot(dx, dy);
+                if (len < 0.001) return `L ${p2.x} ${p2.y}`;
+                const nx = -dy / len;
+                const ny = dx / len;
+                const cut = Math.min(gVal * Math.tan(angleDeg * Math.PI / 180), len * 0.45);
+                const t1x = p1.x + nx * gVal + (dx / len) * cut;
+                const t1y = p1.y + ny * gVal + (dy / len) * cut;
+                const t2x = p2.x + nx * gVal - (dx / len) * cut;
+                const t2y = p2.y + ny * gVal - (dy / len) * cut;
+                return `L ${t1x} ${t1y} L ${t2x} ${t2y} L ${p2.x} ${p2.y}`;
+            }
+
+            cutPath = `
+                M ${xLeft} ${yBottom}
+                L ${xW4} ${yBottom}
+                ${drawTab({ x: xW4, y: yBottom }, { x: xW4, y: yWallTop }, g, p.angleDeg)}
+                L ${pRoof4R.x} ${pRoof4R.y}
+                L ${pRoof4L.x} ${pRoof4L.y}
+                L ${xW3} ${yWallTop}
+                ${drawTab({ x: xW3, y: yWallTop }, pRoof3R, g, p.angleDeg)}
+                L ${pRoof3L.x} ${pRoof3L.y}
+                ${drawTab(pRoof3L, { x: xW2, y: yWallTop }, g, p.angleDeg)}
+                L ${pRoof2R.x} ${pRoof2R.y}
+                L ${pRoof2L.x} ${pRoof2L.y}
+                L ${xW1} ${yWallTop}
+                ${drawTab({ x: xW1, y: yWallTop }, pRoof1R, g, p.angleDeg)}
+                ${drawTab(pRoof1R, pTopR, g, p.angleDeg)}
+                ${drawTab(pTopR, pTopL, g, p.angleDeg)}
+                ${drawTab(pTopL, pRoof1L, g, p.angleDeg)}
+                ${drawTab(pRoof1L, { x: xLeft, y: yWallTop }, g, p.angleDeg)}
+                L ${xLeft} ${yBottom}
+                Z
+            `;
+
+            foldPath = `
+                M ${xW1} ${yBottom} L ${xW1} ${yWallTop}
+                M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
+                M ${xW3} ${yBottom} L ${xW3} ${yWallTop}
+                M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
+                M ${xLeft} ${yWallTop} L ${xW4} ${yWallTop}
+                M ${pRoof1L.x} ${pRoof1L.y} L ${pRoof1R.x} ${pRoof1R.y}
+                M ${xW3} ${yWallTop} L ${pRoof3R.x} ${pRoof3R.y}
+                M ${pRoof3L.x} ${pRoof3L.y} L ${xW2} ${yWallTop}
+                M ${xW1} ${yWallTop} L ${pRoof1R.x} ${pRoof1R.y}
+                M ${pRoof1L.x} ${pRoof1L.y} L ${xLeft} ${yWallTop}
+            `;
+
+            if (td > 0) {
+                foldPath += `
+                    M ${pRoof1R.x} ${pRoof1R.y} L ${pTopR.x} ${pTopR.y}
+                    M ${pTopR.x} ${pTopR.y} L ${pTopL.x} ${pTopL.y}
+                    M ${pTopL.x} ${pTopL.y} L ${pRoof1L.x} ${pRoof1L.y}
+                `;
+            }
+
+            flatW = 2 * w + 2 * d + g;
+            flatH = Math.max(L1 + td + (tw > 0 ? g : 0), L2, L3, L4) + h;
+            assembledText = `奥ゆき${d.toFixed(1)} × 幅${w.toFixed(1)} × 高さ${(h + rh).toFixed(1)}`;
+            bounds = {
+                minX: xLeft - g * 2,
+                minY: Math.min(0, pTopL.y - g * 2),
+                maxX: xW4 + g * 2,
+                maxY: yBottom
+            };
+        }
+
+        return { cutPath, foldPath, flatW, flatH, assembledText, bounds };
+    }
+
+    // ==========================================
+    // 全体更新・SVG描画
+    // ==========================================
+    function updateAll() {
+        const net = computeNetGeometry();
+        currentCutPath = net.cutPath;
+        currentFoldPath = net.foldPath;
+
+        const flatSizeEl = document.getElementById('flat-size');
+        const assembledSizeEl = document.getElementById('assembled-size');
+        if (flatSizeEl) flatSizeEl.innerText = `${net.flatH.toFixed(1)} × ${net.flatW.toFixed(1)}`;
+        if (assembledSizeEl) assembledSizeEl.innerText = net.assembledText;
+
+        try {
+            generateSVG(net);
+        } catch (e) {
+            console.error("SVG生成エラー:", e);
+            document.getElementById('svg-preview').innerHTML = "<p style='color:red;'>展開図の生成に失敗しました。</p>";
+        }
+
+        try {
+            if (is3DInitialized) update3D();
+        } catch (e) {
+            console.error("3D更新エラー:", e);
+        }
+    }
+
+    function generateSVG(netData) {
+        const net = netData || computeNetGeometry();
         const zoomStr = document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 'fit';
         const isFit = (zoomStr === 'fit');
         const zoom = parseFloat(zoomStr) || 1;
-        const g = 5;
 
-        const w = Math.max(1, parseFloat(wInput.value) || 1);
-        const d = Math.max(1, parseFloat(dInput.value) || 1);
-        const h = Math.max(1, parseFloat(hInput.value) || 1);
-        const rh = Math.max(1, parseFloat(rhInput.value) || 1);
-
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-        let cutDY = g * (rh / (d / 2)) + 2; 
-
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
-
-        const y0 = 0;                      
-        const yRoofTop = g;                
-        const yWallTop = g + rl;          
-        const yBottom = g + rl + h;        
-        const yTrianglePeak = yWallTop - rh; 
-
-        const cutPath = `
-            M ${xLeft} ${yBottom} L ${xLeft} ${yWallTop}
-            L ${xLeft - g} ${yWallTop - cutDY} L ${xLeft - g} ${yRoofTop + g}
-            L ${xLeft} ${yRoofTop} L ${xLeft + g} ${y0} L ${xW1 - g} ${y0}
-            L ${xW1} ${yRoofTop} L ${xW1 + g} ${yRoofTop + g}
-            L ${xW1 + g} ${yWallTop - cutDY} L ${xW1} ${yWallTop}
-            L ${xW1 + d/2} ${yTrianglePeak} L ${xW2} ${yWallTop}
-            L ${xW2 - g} ${yWallTop - cutDY} L ${xW2 - g} ${yRoofTop + g}
-            L ${xW2} ${yRoofTop} L ${xW3} ${yRoofTop} L ${xW3 + g} ${yRoofTop + g}
-            L ${xW3 + g} ${yWallTop - cutDY} L ${xW3} ${yWallTop}
-            L ${xW3 + d/2} ${yTrianglePeak} L ${xW4} ${yWallTop}
-            L ${xW4 + g} ${yWallTop + g} L ${xW4 + g} ${yBottom - g}
-            L ${xW4} ${yBottom} Z
-        `;
-
-        const foldPath = `
-            M ${xW1} ${yBottom} L ${xW1} ${yWallTop} M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
-            M ${xW3} ${yBottom} L ${xW3} ${yWallTop} M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
-            M ${xLeft} ${yWallTop} L ${xW1} ${yWallTop} M ${xW2} ${yWallTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop} L ${xLeft} ${yWallTop} M ${xW1} ${yRoofTop} L ${xW1} ${yWallTop}
-            M ${xW2} ${yRoofTop} L ${xW2} ${yWallTop} M ${xW3} ${yRoofTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop} L ${xW1} ${yRoofTop}
-        `;
+        const pad = 10;
+        const vMinX = net.bounds.minX - pad;
+        const vMinY = net.bounds.minY - pad;
+        const vWidth = (net.bounds.maxX - net.bounds.minX) + pad * 2;
+        const vHeight = (net.bounds.maxY - net.bounds.minY) + pad * 2;
+        currentVBox = { minX: vMinX, minY: vMinY, width: vWidth, height: vHeight };
 
         let windowSVG = "";
         windows.forEach((win, index) => {
@@ -762,54 +1807,50 @@
             }
 
             if (mainPts.length > 0) {
-                windowSVG += `<path d="${ptsToD(mainPts)}" fill="none" stroke="black" stroke-width="1" />`;
+                windowSVG += `<path d="${ptsToD(mainPts)}" fill="none" stroke="black" stroke-width="0.9" stroke-linejoin="round" />`;
             }
             if (hingePts && hingePts.length > 0) {
-                windowSVG += `<path d="${ptsToD(hingePts)}" fill="none" stroke="magenta" stroke-width="1" />`;
+                windowSVG += `<path d="${ptsToD(hingePts)}" fill="none" stroke="magenta" stroke-width="0.9" />`;
             }
             if (extraPaths && extraPaths.length > 0) {
                 extraPaths.forEach(p => {
-                    windowSVG += `<path d="${ptsToD(p)}" fill="none" stroke="black" stroke-width="1" />`;
+                    windowSVG += `<path d="${ptsToD(p)}" fill="none" stroke="black" stroke-width="0.9" />`;
                 });
             }
 
-            const rot = (win.rotation || 0) % 180;
-            const bboxW = rot === 0 ? win.w : win.h;
-            const bboxH = rot === 0 ? win.h : win.w;
-            const bboxX = win.x + win.w / 2 - bboxW / 2;
-            const bboxY = win.y + win.h / 2 - bboxH / 2;
+            const box = getBBox(win);
+            const handleScale = Math.max(0.45, Math.min(1.0, Math.min(box.w, box.h) / 14));
+            const rMove = 5.5 * handleScale;
+            const crossLen = 3.2 * handleScale;
+            const rSize = 5.5 * handleScale;
+            const rDel = 3.2 * handleScale;
+            const xCross = 1.6 * handleScale;
 
-            const cx = bboxX + bboxW / 2;
-            const cy = bboxY + bboxH / 2;
+            windowSVG += `<rect class="window-rect print-hidden" data-index="${index}" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="transparent" stroke="none" style="pointer-events:all; cursor:move;" />`;
 
-            windowSVG += `<rect class="window-rect print-hidden" data-index="${index}" x="${bboxX}" y="${bboxY}" width="${bboxW}" height="${bboxH}" fill="transparent" stroke="none" style="pointer-events:all; cursor:move;" />`;
-            
             windowSVG += `<g class="move-handle print-hidden" data-index="${index}" style="pointer-events:all; cursor:move;">
-                <circle cx="${cx}" cy="${cy}" r="6" fill="rgba(255,255,255,0.7)" stroke="#666" stroke-width="0.5" style="pointer-events:none;"/>
-                <path d="M ${cx} ${cy-3.5} L ${cx} ${cy+3.5} M ${cx-3.5} ${cy} L ${cx+3.5} ${cy}" stroke="#333" stroke-width="1.5" stroke-linecap="round" style="pointer-events:none;"/>
+                <circle cx="${box.cx}" cy="${box.cy}" r="${rMove}" fill="rgba(255,255,255,0.75)" stroke="#666" stroke-width="0.5" style="pointer-events:none;"/>
+                <path d="M ${box.cx} ${box.cy - crossLen} L ${box.cx} ${box.cy + crossLen} M ${box.cx - crossLen} ${box.cy} L ${box.cx + crossLen} ${box.cy}" stroke="#333" stroke-width="${1.3 * handleScale}" stroke-linecap="round" style="pointer-events:none;"/>
             </g>`;
 
-            windowSVG += `<rect class="resize-handle print-hidden" data-index="${index}" x="${bboxX + bboxW - 3}" y="${bboxY + bboxH - 3}" width="6" height="6" fill="white" stroke="black" stroke-width="0.5" style="pointer-events:all; cursor:se-resize;" />`;
-            
+            windowSVG += `<rect class="resize-handle print-hidden" data-index="${index}" x="${box.right - rSize / 2}" y="${box.bottom - rSize / 2}" width="${rSize}" height="${rSize}" fill="white" stroke="black" stroke-width="0.5" style="pointer-events:all; cursor:se-resize;" />`;
+
             windowSVG += `<g class="delete-group print-hidden" style="pointer-events:all;">
-                <circle class="delete-btn delete-icon" data-index="${index}" cx="${bboxX}" cy="${bboxY}" r="3.5" style="pointer-events:all;" />
-                <line x1="${bboxX - 1.8}" y1="${bboxY - 1.8}" x2="${bboxX + 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
-                <line x1="${bboxX + 1.8}" y1="${bboxY - 1.8}" x2="${bboxX - 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
+                <circle class="delete-btn delete-icon" data-index="${index}" cx="${box.x}" cy="${box.y}" r="${rDel}" style="pointer-events:all;" />
+                <line x1="${box.x - xCross}" y1="${box.y - xCross}" x2="${box.x + xCross}" y2="${box.y + xCross}" stroke="white" stroke-width="${0.8 * handleScale}" style="pointer-events:none;" />
+                <line x1="${box.x + xCross}" y1="${box.y - xCross}" x2="${box.x - xCross}" y2="${box.y + xCross}" stroke="white" stroke-width="${0.8 * handleScale}" style="pointer-events:none;" />
             </g>`;
         });
-
-        const vBoxWidth = xW4 + g + 20;
-        const vBoxHeight = yBottom + 20;
 
         let guideLinesSVG = "";
         if (snapGuides.x && snapGuides.x.length > 0) {
             snapGuides.x.forEach(sx => {
-                guideLinesSVG += `<line class="snap-guide print-hidden" x1="${sx}" y1="0" x2="${sx}" y2="${vBoxHeight}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
+                guideLinesSVG += `<line class="snap-guide print-hidden" x1="${sx}" y1="${vMinY}" x2="${sx}" y2="${vMinY + vHeight}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
             });
         }
         if (snapGuides.y && snapGuides.y.length > 0) {
             snapGuides.y.forEach(sy => {
-                guideLinesSVG += `<line class="snap-guide print-hidden" x1="0" y1="${sy}" x2="${vBoxWidth}" y2="${sy}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
+                guideLinesSVG += `<line class="snap-guide print-hidden" x1="${vMinX}" y1="${sy}" x2="${vMinX + vWidth}" y2="${sy}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
             });
         }
 
@@ -817,17 +1858,17 @@
         if (isFit) {
             sizeAttr = `width="100%" height="100%" style="max-width: 100%; max-height: 100%;"`;
         } else {
-            const dispWidth = vBoxWidth * zoom;
-            const dispHeight = vBoxHeight * zoom;
+            const dispWidth = vWidth * zoom;
+            const dispHeight = vHeight * zoom;
             sizeAttr = `width="${dispWidth}mm" height="${dispHeight}mm"`;
         }
 
         const svgContent = `
-            <svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg" 
-                 ${sizeAttr} viewBox="0 0 ${vBoxWidth} ${vBoxHeight}">
-                <g transform="translate(10, 10)">
-                    <path d="${cutPath}" fill="none" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>
-                    <path d="${foldPath}" fill="none" stroke="red" stroke-width="0.5" />
+            <svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg"
+                 ${sizeAttr} viewBox="${vMinX} ${vMinY} ${vWidth} ${vHeight}">
+                <g id="base-lines">
+                    <path d="${net.cutPath}" fill="none" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>
+                    <path d="${net.foldPath}" fill="none" stroke="red" stroke-width="0.5" />
                     ${windowSVG}
                     ${guideLinesSVG}
                 </g>
@@ -836,15 +1877,14 @@
         document.getElementById('svg-preview').innerHTML = svgContent;
     }
 
+    // ==========================================
+    // 出力処理 (PDF印刷 / SVG保存 / DXF保存)
+    // ==========================================
     function executeExport() {
         const format = document.getElementById('export-format').value;
-        if (format === 'pdf') {
-            printToPDF();
-        } else if (format === 'svg') {
-            exportSVG();
-        } else if (format === 'dxf') {
-            exportDXF();
-        }
+        if (format === 'pdf') printToPDF();
+        else if (format === 'svg') exportSVG();
+        else if (format === 'dxf') exportDXF();
     }
 
     function exportSVG() {
@@ -855,36 +1895,35 @@
         generateSVG();
 
         const svgElement = document.getElementById('papercraft-svg');
-        if(!svgElement) {
+        if (!svgElement) {
             if (zoomSelect) { zoomSelect.value = prevZoom; generateSVG(); }
             return;
         }
-        
+
         const clone = svgElement.cloneNode(true);
-        const hiddens = clone.querySelectorAll('.print-hidden');
-        hiddens.forEach(el => el.remove());
-        
+        clone.querySelectorAll('.print-hidden').forEach(el => el.remove());
+
         const svgData = new XMLSerializer().serializeToString(clone);
-        const blob = new Blob([svgData], {type: "image/svg+xml;charset=utf-8"});
+        const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "papercraft.svg";
+        a.download = `papercraft_${getMode()}.svg`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        
+
         if (zoomSelect) {
             zoomSelect.value = prevZoom;
             generateSVG();
         }
-        endDrag();
     }
 
     function exportDXF() {
         snapGuides = { x: [], y: [] };
-        generateSVG();
+        const net = computeNetGeometry();
+        generateSVG(net);
 
         let dxf = "";
         dxf += "0\nSECTION\n2\nHEADER\n0\nENDSEC\n";
@@ -896,98 +1935,60 @@
         dxf += "0\nLAYER\n2\nCUT\n70\n0\n62\n7\n6\nCONTINUOUS\n";
         dxf += "0\nLAYER\n2\nSCORE\n70\n0\n62\n1\n6\nCONTINUOUS\n";
         dxf += "0\nENDTAB\n0\nENDSEC\n";
-        
         dxf += "0\nSECTION\n2\nENTITIES\n";
 
+        const offX = -net.bounds.minX + 10;
+        const offY = -net.bounds.minY + 10;
+
         function addLine(layer, x1, y1, x2, y2) {
-            const dx1 = x1 + 10;
-            const dy1 = -(y1 + 10);
-            const dx2 = x2 + 10;
-            const dy2 = -(y2 + 10);
-            dxf += `0\nLINE\n8\n${layer}\n10\n${dx1.toFixed(4)}\n20\n${dy1.toFixed(4)}\n30\n0.0\n11\n${dx2.toFixed(4)}\n21\n${dy2.toFixed(4)}\n31\n0.0\n`;
+            const dx1 = x1 + offX;
+            const dy1 = -(y1 + offY);
+            const dx2 = x2 + offX;
+            const dy2 = -(y2 + offY);
+            if (Math.hypot(dx2 - dx1, dy2 - dy1) < 1e-6) return;
+            const colorCode = (layer === "SCORE") ? 1 : 7;
+            dxf += `0\nLINE\n8\n${layer}\n62\n${colorCode}\n10\n${dx1.toFixed(4)}\n20\n${dy1.toFixed(4)}\n30\n0.0\n11\n${dx2.toFixed(4)}\n21\n${dy2.toFixed(4)}\n31\n0.0\n`;
         }
 
         function parsePathToLines(pathStr, layer) {
             const commands = pathStr.match(/[MLZ][^MLZ]*/g);
-            if(!commands) return;
+            if (!commands) return;
             let startX = 0, startY = 0;
             let curX = 0, curY = 0;
-            for(let cmd of commands) {
-                let type = cmd.charAt(0);
-                let coords = cmd.slice(1).trim().split(/[\s,]+/).filter(v => v !== "").map(parseFloat);
-                if(type === 'M') {
-                    curX = coords[0]; curY = coords[1];
-                    startX = curX; startY = curY;
-                } else if(type === 'L') {
-                    for(let i=0; i<coords.length; i+=2) {
-                        let nx = coords[i], ny = coords[i+1];
+            for (let cmd of commands) {
+                const type = cmd.charAt(0);
+                const coords = cmd.slice(1).trim().split(/[\s,]+/).filter(v => v !== "").map(parseFloat);
+                if (type === 'M') {
+                    curX = coords[0];
+                    curY = coords[1];
+                    startX = curX;
+                    startY = curY;
+                } else if (type === 'L') {
+                    for (let i = 0; i < coords.length; i += 2) {
+                        const nx = coords[i], ny = coords[i + 1];
                         addLine(layer, curX, curY, nx, ny);
-                        curX = nx; curY = ny;
+                        curX = nx;
+                        curY = ny;
                     }
-                } else if(type === 'Z') {
+                } else if (type === 'Z') {
                     addLine(layer, curX, curY, startX, startY);
-                    curX = startX; curY = startY;
+                    curX = startX;
+                    curY = startY;
                 }
             }
         }
 
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const g = 5;
-        const rl = Math.sqrt(Math.pow(d / 2, 2) + Math.pow(rh, 2));
-        let cutDY = g * (rh / (d / 2)) + 2; 
-
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
-
-        const y0 = 0;                      
-        const yRoofTop = g;                
-        const yWallTop = g + rl;          
-        const yBottom = g + rl + h;        
-        const yTrianglePeak = yWallTop - rh; 
-
-        const cutPath = `
-            M ${xLeft} ${yBottom} L ${xLeft} ${yWallTop}
-            L ${xLeft - g} ${yWallTop - cutDY} L ${xLeft - g} ${yRoofTop + g}
-            L ${xLeft} ${yRoofTop} L ${xLeft + g} ${y0} L ${xW1 - g} ${y0}
-            L ${xW1} ${yRoofTop} L ${xW1 + g} ${yRoofTop + g}
-            L ${xW1 + g} ${yWallTop - cutDY} L ${xW1} ${yWallTop}
-            L ${xW1 + d/2} ${yTrianglePeak} L ${xW2} ${yWallTop}
-            L ${xW2 - g} ${yWallTop - cutDY} L ${xW2 - g} ${yRoofTop + g}
-            L ${xW2} ${yRoofTop} L ${xW3} ${yRoofTop} L ${xW3 + g} ${yRoofTop + g}
-            L ${xW3 + g} ${yWallTop - cutDY} L ${xW3} ${yWallTop}
-            L ${xW3 + d/2} ${yTrianglePeak} L ${xW4} ${yWallTop}
-            L ${xW4 + g} ${yWallTop + g} L ${xW4 + g} ${yBottom - g}
-            L ${xW4} ${yBottom} Z
-        `;
-
-        const foldPath = `
-            M ${xW1} ${yBottom} L ${xW1} ${yWallTop} M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
-            M ${xW3} ${yBottom} L ${xW3} ${yWallTop} M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
-            M ${xLeft} ${yWallTop} L ${xW1} ${yWallTop} M ${xW2} ${yWallTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop} L ${xLeft} ${yWallTop} M ${xW1} ${yRoofTop} L ${xW1} ${yWallTop}
-            M ${xW2} ${yRoofTop} L ${xW2} ${yWallTop} M ${xW3} ${yRoofTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop} L ${xW1} ${yRoofTop}
-        `;
-
-        parsePathToLines(cutPath, "CUT");
-        parsePathToLines(foldPath, "SCORE");
+        parsePathToLines(net.cutPath, "CUT");
+        parsePathToLines(net.foldPath, "SCORE");
 
         windows.forEach(win => {
             const { mainPts, hingePts, extraPaths } = getTransformedPoints(win);
-            
             function ptsToLines(pts, layer) {
                 if (!pts || pts.length < 2) return;
-                for(let i=0; i<pts.length-1; i++){
-                    addLine(layer, pts[i].x, pts[i].y, pts[i+1].x, pts[i+1].y);
+                for (let i = 0; i < pts.length - 1; i++) {
+                    addLine(layer, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
                 }
             }
-            
             if (mainPts && mainPts.length > 0) ptsToLines(mainPts, "CUT");
             if (hingePts && hingePts.length > 0) ptsToLines(hingePts, "SCORE");
             if (extraPaths && extraPaths.length > 0) {
@@ -1001,13 +2002,11 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "papercraft.dxf";
+        a.download = `papercraft_${getMode()}.dxf`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        
-        endDrag();
     }
 
     function printToPDF() {
@@ -1018,23 +2017,23 @@
         generateSVG();
 
         const svgElement = document.getElementById('papercraft-svg');
-        if(!svgElement) {
+        if (!svgElement) {
             if (zoomSelect) { zoomSelect.value = prevZoom; generateSVG(); }
             return;
         }
         const w = parseFloat(svgElement.getAttribute('width'));
         const h = parseFloat(svgElement.getAttribute('height'));
-        
+
         const printWin = window.open('', '_blank');
         printWin.document.write(`
-            <!DOCTYPE html><html><head><title>家展開図</title>
+            <!DOCTYPE html><html><head><title>ペーパークラフト展開図</title>
             <style>
                 html, body { margin: 0; padding: 0; background: #fff; }
                 body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
                 svg { border: none; display: block; }
                 .print-hidden { display: none !important; }
-                @media print { 
-                    @page { size: ${w}mm ${h}mm; margin: 0; } 
+                @media print {
+                    @page { size: ${w}mm ${h}mm; margin: 0; }
                     body { min-height: 0; display: block; overflow: hidden; }
                     svg { width: ${w}mm; height: ${h}mm; }
                 }
@@ -1042,22 +2041,22 @@
         `);
         printWin.document.close();
         printWin.focus();
-        
-        setTimeout(() => { 
-            printWin.print(); 
+
+        setTimeout(() => {
+            printWin.print();
             if (zoomSelect) {
                 zoomSelect.value = prevZoom;
                 generateSVG();
             }
-            endDrag(); 
         }, 300);
     }
 
-    // ★リサイズ時の処理を追加
+    // ==========================================
+    // Three.js 3Dプレビュー & ハンドルドラッグ変形
+    // ==========================================
     function onWindowResize() {
         const container = document.getElementById('canvas-container');
         if (!container || !camera || !renderer) return;
-        
         const width = container.clientWidth;
         const height = container.clientHeight;
         if (width === 0 || height === 0) return;
@@ -1069,177 +2068,654 @@
 
     function init3D() {
         const container = document.getElementById('canvas-container');
-        if (typeof THREE === 'undefined') return;
-        
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xe0e0e0); 
-        
-        // ★初期サイズの取得
-        let width = container.clientWidth || 500;
-        let height = container.clientHeight || 620;
+        if (typeof THREE === 'undefined' || !container) return;
 
-        camera = new THREE.PerspectiveCamera(45, width / height, 1, 1000);
-        camera.position.set(150, 100, 200);
-        
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xe0e0e0);
+
+        const width = container.clientWidth || 500;
+        const height = container.clientHeight || 620;
+
+        camera = new THREE.PerspectiveCamera(45, width / height, 0.5, 10000);
+        camera.position.set(150, 110, 210);
+
         renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setPixelRatio(window.devicePixelRatio); // ★高画質化
+        renderer.setPixelRatio(window.devicePixelRatio);
         renderer.setSize(width, height);
         container.appendChild(renderer.domElement);
-        
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
         scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
-        dirLight.position.set(100, 200, 50);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.55);
+        dirLight.position.set(120, 220, 80);
         scene.add(dirLight);
-        
+
         controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableRotate = true;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 5;
+        controls.maxDistance = 6000;
+
         houseGroup = new THREE.Group();
         scene.add(houseGroup);
-        is3DInitialized = true;
-        
-        // ★リサイズイベントの登録（画面の幅が変わったときに自動調整）
-        window.addEventListener('resize', onWindowResize, false);
-        // ★レイアウト確定後に再度正しいサイズを適用させる
-        setTimeout(onWindowResize, 100);
 
+        // 3Dハンドルドラッグ用イベント登録
+        const canvas = renderer.domElement;
+        if (window.PointerEvent) {
+            canvas.addEventListener('pointerdown', onPointerDown3D, { passive: false, capture: true });
+            canvas.addEventListener('pointermove', onPointerMove3D, { passive: false, capture: true });
+            window.addEventListener('pointerup', onPointerUp3D, { capture: true });
+        } else {
+            canvas.addEventListener('mousedown', onPointerDown3D, { passive: false, capture: true });
+            canvas.addEventListener('mousemove', onPointerMove3D, { passive: false, capture: true });
+            window.addEventListener('mouseup', onPointerUp3D, { capture: true });
+            canvas.addEventListener('touchstart', onPointerDown3D, { passive: false, capture: true });
+            canvas.addEventListener('touchmove', onPointerMove3D, { passive: false, capture: true });
+            window.addEventListener('touchend', onPointerUp3D, { capture: true });
+        }
+
+        is3DInitialized = true;
+        window.addEventListener('resize', onWindowResize, false);
+        setTimeout(onWindowResize, 100);
         animate3D();
     }
 
-    function update3D() {
-        if (!houseGroup) return;
-        while(houseGroup.children.length > 0){ 
-            let child = houseGroup.children[0];
-            if(child.geometry) child.geometry.dispose();
-            if(child.material) {
-                if(Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-                else child.material.dispose();
-            }
-            houseGroup.remove(child); 
+    function onPointerDown3D(e) {
+        if (!is3DInitialized || handleMeshes.length === 0) return;
+        const container = document.getElementById('canvas-container');
+        const rect = container.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        mouse3D.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        mouse3D.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse3D, camera);
+
+        const intersects = raycaster.intersectObjects(handleMeshes, false);
+        if (intersects.length > 0) {
+            e.stopPropagation();
+            if (e.cancelable) e.preventDefault();
+            dragTarget3D = intersects[0].object;
+            if (controls) controls.enabled = false;
+
+            const camDir = new THREE.Vector3();
+            camera.getWorldDirection(camDir);
+            dragPlane3D.setFromNormalAndCoplanarPoint(camDir, dragTarget3D.position);
+
+            const planeIntersect = new THREE.Vector3();
+            raycaster.ray.intersectPlane(dragPlane3D, planeIntersect);
+            offset3D.copy(planeIntersect).sub(dragTarget3D.position);
+        }
+    }
+
+    function onPointerMove3D(e) {
+        const container = document.getElementById('canvas-container');
+        const rect = container.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        mouse3D.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        mouse3D.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse3D, camera);
+
+        if (!dragTarget3D) {
+            // ホバー時のカーソル表示
+            const hoverHits = raycaster.intersectObjects(handleMeshes, false);
+            renderer.domElement.style.cursor = hoverHits.length > 0 ? 'grab' : 'default';
+            return;
         }
 
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const gVal = 5; 
-        
-        const material = new THREE.MeshStandardMaterial({ 
-            color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide, 
-            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+        e.stopPropagation();
+        if (e.cancelable) e.preventDefault();
+        renderer.domElement.style.cursor = 'grabbing';
+
+        const planeIntersect = new THREE.Vector3();
+        if (!raycaster.ray.intersectPlane(dragPlane3D, planeIntersect)) return;
+
+        const targetPos = new THREE.Vector3().subVectors(planeIntersect, offset3D);
+        const p = getParams();
+        const name = dragTarget3D.name;
+
+        if (p.mode === 'gable' || p.mode === 'gable_asym') {
+            if (name === 'handleSize') {
+                const newW = Math.max(2, Math.round(targetPos.x * 2));
+                const newH = Math.max(2, Math.round(targetPos.y));
+                const newD = Math.max(2, Math.round(targetPos.z * 2));
+                document.getElementById('pc-width').value = newW;
+                document.getElementById('pc-wallHeight').value = newH;
+                document.getElementById('pc-depth').value = newD;
+            } else if (name === 'handleRoof') {
+                const newRh = Math.max(1, Math.round(targetPos.y - p.h));
+                document.getElementById('pc-roofHeight').value = newRh;
+                if (p.mode === 'gable_asym') {
+                    const maxRz = Math.max(0, p.d / 2 - 0.5);
+                    const newRz = Math.round(Math.max(-maxRz, Math.min(maxRz, targetPos.z)));
+                    document.getElementById('pc-roofOffset').value = newRz;
+                }
+            }
+        }
+        else if (p.mode === 'shed') {
+            if (name === 'handleSize') {
+                const newW = Math.max(2, Math.round(targetPos.x * 2));
+                const newD = Math.max(2, Math.round(targetPos.z * 2));
+                document.getElementById('pc-width').value = newW;
+                document.getElementById('pc-depth').value = newD;
+            } else if (name === 'handleHeightL') {
+                const newHL = Math.max(1, Math.round(targetPos.y));
+                document.getElementById('pc-heightL').value = newHL;
+            } else if (name === 'handleHeightR') {
+                const newHR = Math.max(1, Math.round(targetPos.y));
+                document.getElementById('pc-heightR').value = newHR;
+            }
+        }
+        else if (p.mode === 'poly_pyramid') {
+            if (name === 'handleSize') {
+                const newRout = Math.max(1, Math.hypot(targetPos.x, targetPos.z));
+                const newA = Math.max(1, Math.round(2 * newRout * Math.sin(Math.PI / p.n)));
+                const newHPrism = Math.max(0, Math.round(targetPos.y));
+                document.getElementById('pc-baseLength').value = newA;
+                document.getElementById('pc-prismHeight').value = newHPrism;
+            } else if (name === 'handleRoof') {
+                const newHPyr = Math.max(1, Math.round(targetPos.y - p.hPrism));
+                document.getElementById('pc-pyramidHeight').value = newHPyr;
+            }
+        }
+        else if (p.mode === 'hip' || p.mode === 'hip_flat') {
+            if (name === 'handleSize') {
+                const newW = Math.max(2, Math.round(targetPos.x * 2));
+                const newH = Math.max(2, Math.round(targetPos.y));
+                const newD = Math.max(2, Math.round(targetPos.z * 2));
+                document.getElementById('pc-width').value = newW;
+                document.getElementById('pc-wallHeight').value = newH;
+                document.getElementById('pc-depth').value = newD;
+            } else if (name === 'handleRoof') {
+                const maxRz = Math.max(0, (p.d - p.td) / 2 - 0.5);
+                const newRz = Math.round(Math.max(-maxRz, Math.min(maxRz, targetPos.z)));
+                const newRh = Math.max(1, Math.round(targetPos.y - p.h));
+                document.getElementById('pc-roofHeight').value = newRh;
+                document.getElementById('pc-roofOffset').value = newRz;
+            } else if (name === 'handleTopW') {
+                const newTw = Math.max(0, Math.min(p.w, Math.round(targetPos.x * 2)));
+                document.getElementById('pc-topWidth').value = newTw;
+            } else if (name === 'handleTopD' && p.mode === 'hip_flat') {
+                const newTd = Math.max(0, Math.min(p.d, Math.round((targetPos.z - p.rz) * 2)));
+                document.getElementById('pc-topDepth').value = newTd;
+            }
+        }
+
+        updateAll();
+    }
+
+    function onPointerUp3D(e) {
+        if (dragTarget3D) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            dragTarget3D = null;
+            if (controls) controls.enabled = true;
+            if (renderer) renderer.domElement.style.cursor = 'default';
+        }
+    }
+
+    // ==========================================
+    // 3Dメッシュ生成＆2D->3D窓ドアマッピング
+    // ==========================================
+    function update3D() {
+        if (!houseGroup) return;
+
+        // 古いメッシュとハンドルを解放
+        while (houseGroup.children.length > 0) {
+            const child = houseGroup.children[0];
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                else child.material.dispose();
+            }
+            houseGroup.remove(child);
+        }
+        handleMeshes.forEach(hm => {
+            if (hm.geometry) hm.geometry.dispose();
+            if (hm.material) hm.material.dispose();
+            scene.remove(hm);
+        });
+        handleMeshes = [];
+
+        const p = getParams();
+        const gVal = p.g;
+
+        const material = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.8,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1
         });
         const lineMaterial = new THREE.LineBasicMaterial({ color: 0x333333, linewidth: 2 });
 
-        function addPlane(width, height, x, y, z, rotY, rotX = 0, pivotY = 0) {
-            const geo = new THREE.PlaneGeometry(width, height);
-            if (pivotY !== 0) geo.translate(0, pivotY, 0); 
+        function addPolygon(vertices) {
+            const geo = new THREE.BufferGeometry();
+            const pts = new Float32Array(vertices.length * 3);
+            for (let i = 0; i < vertices.length; i++) {
+                pts[i * 3] = vertices[i][0];
+                pts[i * 3 + 1] = vertices[i][1];
+                pts[i * 3 + 2] = vertices[i][2];
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+
+            const indices = [];
+            for (let i = 1; i < vertices.length - 1; i++) {
+                indices.push(0, i, i + 1);
+            }
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+
             const mesh = new THREE.Mesh(geo, material);
-            mesh.position.set(x, y, z);
-            mesh.rotation.order = "YXZ";
-            mesh.rotation.y = rotY; mesh.rotation.x = rotX;
             const edges = new THREE.EdgesGeometry(geo);
             const lines = new THREE.LineSegments(edges, lineMaterial);
             mesh.add(lines);
             houseGroup.add(mesh);
         }
 
-        addPlane(w, h, 0, h/2, d/2, 0);             
-        addPlane(w, h, 0, h/2, -d/2, Math.PI);      
+        function createHandle(name, colorHex, x, y, z, radius = 4.5) {
+            const geom = new THREE.SphereGeometry(radius, 16, 16);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex, depthTest: false });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.name = name;
+            mesh.position.set(x, y, z);
+            mesh.renderOrder = 2;
+            scene.add(mesh);
+            handleMeshes.push(mesh);
+            return mesh;
+        }
 
-        const rLen = Math.sqrt(Math.pow(d/2, 2) + Math.pow(rh, 2));
-        const roofAngle = -Math.atan2(d/2, rh);
-        addPlane(w, rLen, 0, h, d/2, 0, roofAngle, rLen/2);        
-        addPlane(w, rLen, 0, h, -d/2, Math.PI, roofAngle, rLen/2); 
+        let map2DTo3D;
+        let targetY = 20;
+        let refSize = 60;
 
-        const sideShape = new THREE.Shape();
-        sideShape.moveTo(-d/2, 0);          
-        sideShape.lineTo(d/2, 0);            
-        sideShape.lineTo(d/2, h);            
-        sideShape.lineTo(0, h + rh);        
-        sideShape.lineTo(-d/2, h);          
-        
-        const sideGeo = new THREE.ShapeGeometry(sideShape);
-        function addSideWall(x, z, rotY) {
-            const mesh = new THREE.Mesh(sideGeo, material);
-            mesh.position.set(x, 0, z); 
-            mesh.rotation.y = rotY;
-            const edges = new THREE.EdgesGeometry(sideGeo);
-            const lines = new THREE.LineSegments(edges, lineMaterial);
-            mesh.add(lines);
+        if (p.mode === 'gable' || p.mode === 'gable_asym') {
+            const { w, d, h, rh, rz } = p;
+            refSize = Math.max(w, d, h + rh);
+            targetY = h / 2;
+
+            // 正面壁 (z = d/2)
+            addPolygon([[-w / 2, 0, d / 2], [w / 2, 0, d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]]);
+            // 背面壁 (z = -d/2)
+            addPolygon([[w / 2, 0, -d / 2], [-w / 2, 0, -d / 2], [-w / 2, h, -d / 2], [w / 2, h, -d / 2]]);
+            // 右妻壁 (x = w/2)
+            addPolygon([[w / 2, 0, d / 2], [w / 2, 0, -d / 2], [w / 2, h, -d / 2], [w / 2, h + rh, rz], [w / 2, h, d / 2]]);
+            // 左妻壁 (x = -w/2)
+            addPolygon([[-w / 2, 0, -d / 2], [-w / 2, 0, d / 2], [-w / 2, h, d / 2], [-w / 2, h + rh, rz], [-w / 2, h, -d / 2]]);
+            // 前屋根
+            addPolygon([[-w / 2, h, d / 2], [w / 2, h, d / 2], [w / 2, h + rh, rz], [-w / 2, h + rh, rz]]);
+            // 後屋根
+            addPolygon([[w / 2, h, -d / 2], [-w / 2, h, -d / 2], [-w / 2, h + rh, rz], [w / 2, h + rh, rz]]);
+            // 底面
+            addPolygon([[-w / 2, 0, -d / 2], [w / 2, 0, -d / 2], [w / 2, 0, d / 2], [-w / 2, 0, d / 2]]);
+
+            const dF = d / 2 - rz;
+            const dB = d / 2 + rz;
+            const rLenF = Math.sqrt(dF * dF + rh * rh);
+            const rLenB = Math.sqrt(dB * dB + rh * rh);
+            const max_rl = Math.max(rLenF, rLenB);
+
+            const xL = gVal;
+            const x1 = xL + w;
+            const x2 = x1 + d;
+            const x3 = x2 + w;
+            const x4 = x3 + d;
+            const yWT = gVal + max_rl;
+            const yB = yWT + h;
+
+            map2DTo3D = function (x, y, offset = 0.5) {
+                const out = new THREE.Vector3();
+                if (x < xL) x = xL;
+                if (x > x4) x = x4;
+
+                const isWall = (y > yWT);
+                const yWall3D = yB - y;
+
+                if (x <= x1) {
+                    const lx = x - xL;
+                    if (isWall) {
+                        out.set(w / 2 - lx, yWall3D, -d / 2 - offset);
+                    } else {
+                        const slantY = yWT - y;
+                        const t = rLenB > 0 ? slantY / rLenB : 0;
+                        const ny = rLenB > 0 ? dB / rLenB : 0;
+                        const nz = rLenB > 0 ? -rh / rLenB : 0;
+                        out.set(w / 2 - lx, h + t * rh + offset * ny, -d / 2 + t * dB + offset * nz);
+                    }
+                } else if (x <= x2) {
+                    const lx = x - x1;
+                    out.set(-w / 2 - offset, yWall3D, -d / 2 + lx);
+                } else if (x <= x3) {
+                    const lx = x - x2;
+                    if (isWall) {
+                        out.set(-w / 2 + lx, yWall3D, d / 2 + offset);
+                    } else {
+                        const slantY = yWT - y;
+                        const t = rLenF > 0 ? slantY / rLenF : 0;
+                        const ny = rLenF > 0 ? dF / rLenF : 0;
+                        const nz = rLenF > 0 ? rh / rLenF : 0;
+                        out.set(-w / 2 + lx, h + t * rh + offset * ny, d / 2 - t * dF + offset * nz);
+                    }
+                } else {
+                    const lx = x - x3;
+                    out.set(w / 2 + offset, yWall3D, d / 2 - lx);
+                }
+                return out;
+            };
+
+            const hRad = Math.max(2.5, Math.min(7, refSize * 0.055));
+            createHandle('handleSize', 0xff3333, w / 2, h, d / 2, hRad);
+            createHandle('handleRoof', 0x3366ff, 0, h + rh, rz, hRad);
+        }
+        else if (p.mode === 'shed') {
+            const { w, d, hL, hR } = p;
+            const maxH = Math.max(hL, hR);
+            const slantW = Math.sqrt(w * w + Math.pow(hR - hL, 2));
+            refSize = Math.max(w, d, maxH);
+            targetY = maxH / 2;
+
+            // 手前壁 (z = d/2)
+            addPolygon([[-w / 2, 0, d / 2], [w / 2, 0, d / 2], [w / 2, hR, d / 2], [-w / 2, hL, d / 2]]);
+            // 奥壁 (z = -d/2)
+            addPolygon([[w / 2, 0, -d / 2], [-w / 2, 0, -d / 2], [-w / 2, hL, -d / 2], [w / 2, hR, -d / 2]]);
+            // 左壁 (x = -w/2)
+            addPolygon([[-w / 2, 0, -d / 2], [-w / 2, 0, d / 2], [-w / 2, hL, d / 2], [-w / 2, hL, -d / 2]]);
+            // 右壁 (x = w/2)
+            addPolygon([[w / 2, 0, d / 2], [w / 2, 0, -d / 2], [w / 2, hR, -d / 2], [w / 2, hR, d / 2]]);
+            // 片流れ天面
+            addPolygon([[-w / 2, hL, d / 2], [w / 2, hR, d / 2], [w / 2, hR, -d / 2], [-w / 2, hL, -d / 2]]);
+            // 底面
+            addPolygon([[-w / 2, 0, -d / 2], [w / 2, 0, -d / 2], [w / 2, 0, d / 2], [-w / 2, 0, d / 2]]);
+
+            const x0 = gVal, x1 = x0 + w, x2 = x1 + d, x3 = x2 + w, x4 = x3 + d;
+            const yBottom = gVal + slantW + maxH;
+            const yT1 = yBottom - hL;
+            const roofAngle = Math.atan2(hR - hL, w);
+
+            map2DTo3D = function (x, y, offset = 0.5) {
+                const out = new THREE.Vector3();
+                if (x < x0) x = x0;
+                if (x > x4) x = x4;
+
+                const isRoof = (x >= x1 && x <= x2 && y <= yT1);
+                const yWall3D = yBottom - y;
+
+                if (isRoof) {
+                    const dist = yT1 - y;
+                    const ratio = slantW > 0 ? dist / slantW : 0;
+                    const rx = -w / 2 + w * ratio;
+                    const ry = hL + (hR - hL) * ratio;
+                    const rz = d / 2 - (x - x1);
+                    const nx = -Math.sin(roofAngle);
+                    const ny = Math.cos(roofAngle);
+                    out.set(rx + nx * offset, ry + ny * offset, rz);
+                    return out;
+                }
+
+                if (x <= x1) out.set(w / 2 - (x - x0), yWall3D, d / 2 + offset);
+                else if (x <= x2) out.set(-w / 2 - offset, yWall3D, d / 2 - (x - x1));
+                else if (x <= x3) out.set(-w / 2 + (x - x2), yWall3D, -d / 2 - offset);
+                else out.set(w / 2 + offset, yWall3D, -d / 2 + (x - x3));
+                return out;
+            };
+
+            const hRad = Math.max(2.5, Math.min(7, refSize * 0.055));
+            createHandle('handleSize', 0xff3333, w / 2, 0, d / 2, hRad);
+            createHandle('handleHeightL', 0x3366ff, -w / 2, hL, 0, hRad);
+            createHandle('handleHeightR', 0x00a968, w / 2, hR, 0, hRad);
+        }
+        else if (p.mode === 'poly_pyramid') {
+            const { n, a, hPrism, hPyr } = p;
+            const rin = a / (2 * Math.tan(Math.PI / n));
+            const rout = a / (2 * Math.sin(Math.PI / n));
+            const slantL = Math.sqrt(hPyr * hPyr + rin * rin);
+            refSize = Math.max(rout * 2, hPrism + hPyr);
+            targetY = (hPrism + hPyr) * 0.45;
+
+            const geom = new THREE.BufferGeometry();
+            const pts = [];
+            const vBase = [], vMid = [];
+            const offsetAngle = Math.PI / n;
+
+            for (let i = 0; i < n; i++) {
+                const angle = offsetAngle + i * 2 * Math.PI / n;
+                const x = rout * Math.cos(angle);
+                const z = rout * Math.sin(angle);
+                vBase.push(new THREE.Vector3(x, 0, z));
+                vMid.push(new THREE.Vector3(x, hPrism, z));
+            }
+            const apex = new THREE.Vector3(0, hPrism + hPyr, 0);
+
+            for (let i = 0; i < n; i++) {
+                const next = (i + 1) % n;
+                if (hPrism > 0) {
+                    pts.push(vBase[i], vBase[next], vMid[i]);
+                    pts.push(vBase[next], vMid[next], vMid[i]);
+                }
+                pts.push(vMid[i], vMid[next], apex);
+            }
+            // 底面
+            for (let i = 1; i < n - 1; i++) {
+                pts.push(vBase[0], vBase[i + 1], vBase[i]);
+            }
+
+            const vertices = new Float32Array(pts.length * 3);
+            pts.forEach((pt, idx) => {
+                vertices[idx * 3] = pt.x;
+                vertices[idx * 3 + 1] = pt.y;
+                vertices[idx * 3 + 2] = pt.z;
+            });
+            geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            geom.computeVertexNormals();
+
+            const mesh = new THREE.Mesh(geom, material);
+            const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), lineMaterial);
+            mesh.add(edges);
             houseGroup.add(mesh);
+
+            map2DTo3D = function (px, py, offset = 0.5) {
+                let i = Math.floor(px / a);
+                if (i < 0) i = 0;
+                if (i >= n) i = n - 1;
+
+                const angle1 = offsetAngle + i * 2 * Math.PI / n;
+                const angle2 = offsetAngle + (i + 1) * 2 * Math.PI / n;
+                const vBase1 = new THREE.Vector3(rout * Math.cos(angle1), 0, rout * Math.sin(angle1));
+                const vBase2 = new THREE.Vector3(rout * Math.cos(angle2), 0, rout * Math.sin(angle2));
+
+                const U = new THREE.Vector3().subVectors(vBase2, vBase1).normalize();
+                const M = new THREE.Vector3().addVectors(vBase1, vBase2).multiplyScalar(0.5);
+                const xRel = px - i * a;
+
+                if (py >= -hPrism) {
+                    const N = new THREE.Vector3(U.z, 0, -U.x).normalize();
+                    const pt = new THREE.Vector3().copy(vBase1);
+                    pt.addScaledVector(U, xRel);
+                    pt.y = -py;
+                    pt.addScaledVector(N, offset);
+                    return pt;
+                } else {
+                    const Apex = new THREE.Vector3(0, hPrism + hPyr, 0);
+                    M.y = hPrism;
+                    const Vup = new THREE.Vector3().subVectors(Apex, M);
+                    const N = new THREE.Vector3().crossVectors(Vup, U).normalize();
+
+                    const yPyr = -py - hPrism;
+                    const xRelCenter = xRel - a / 2;
+
+                    const pt = new THREE.Vector3().copy(M);
+                    pt.addScaledVector(U, xRelCenter);
+                    pt.addScaledVector(Vup, slantL > 0 ? yPyr / slantL : 0);
+                    pt.addScaledVector(N, offset);
+                    return pt;
+                }
+            };
+
+            const hRad = Math.max(2.5, Math.min(7, refSize * 0.055));
+            const firstAngle = offsetAngle;
+            createHandle('handleSize', 0xff3333, rout * Math.cos(firstAngle), hPrism, rout * Math.sin(firstAngle), hRad);
+            createHandle('handleRoof', 0x3366ff, 0, hPrism + hPyr, 0, hRad);
         }
-        addSideWall(w/2, 0, Math.PI/2);   
-        addSideWall(-w/2, 0, -Math.PI/2); 
-        
-        const xL = gVal;
-        const x1 = xL + w;
-        const x2 = x1 + d;
-        const x3 = x2 + w;
-        const x4 = x3 + d;
-        const yWT = gVal + rLen;
-        const yB = yWT + h;
+        else if (p.mode === 'hip' || p.mode === 'hip_flat') {
+            const { w, d, h, rh, rz, tw, td } = p;
+            refSize = Math.max(w, d, h + rh);
+            targetY = h / 2;
 
-        function map2DTo3D(x, y, offset = 0.5) {
-            let out = new THREE.Vector3();
-            if (x < xL) x = xL; 
-            if (x > x4) x = x4;
+            // 壁4面
+            addPolygon([[-w / 2, 0, d / 2], [w / 2, 0, d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]]);
+            addPolygon([[w / 2, 0, -d / 2], [-w / 2, 0, -d / 2], [-w / 2, h, -d / 2], [w / 2, h, -d / 2]]);
+            addPolygon([[w / 2, 0, d / 2], [w / 2, 0, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2]]);
+            addPolygon([[-w / 2, 0, -d / 2], [-w / 2, 0, d / 2], [-w / 2, h, d / 2], [-w / 2, h, -d / 2]]);
 
-            let isWall = (y > yWT);
-            let slantY = yWT - y;
-            let yWall3D = yB - y;
+            // 屋根4面
+            addPolygon([[-w / 2, h, d / 2], [w / 2, h, d / 2], [tw / 2, h + rh, td / 2 + rz], [-tw / 2, h + rh, td / 2 + rz]]);
+            addPolygon([[w / 2, h, -d / 2], [-w / 2, h, -d / 2], [-tw / 2, h + rh, -td / 2 + rz], [tw / 2, h + rh, -td / 2 + rz]]);
+            addPolygon([[-w / 2, h, -d / 2], [-w / 2, h, d / 2], [-tw / 2, h + rh, td / 2 + rz], [-tw / 2, h + rh, -td / 2 + rz]]);
+            addPolygon([[w / 2, h, d / 2], [w / 2, h, -d / 2], [tw / 2, h + rh, -td / 2 + rz], [tw / 2, h + rh, td / 2 + rz]]);
 
-            if (x <= x1) { 
-                let lx = x - xL;
-                if (isWall) {
-                    out.set(w/2 - lx, yWall3D, -d/2 - offset);
-                } else {
-                    let ny = (d/2)/rLen;
-                    let nz = -rh/rLen;
-                    out.set(w/2 - lx, h + slantY * (rh/rLen) + offset*ny, -d/2 + slantY * ((d/2)/rLen) + offset*nz);
-                }
-            } else if (x <= x2) { 
-                let lx = x - x1;
-                out.set(-w/2 - offset, yWall3D, -d/2 + lx);
-            } else if (x <= x3) { 
-                let lx = x - x2;
-                if (isWall) {
-                    out.set(-w/2 + lx, yWall3D, d/2 + offset);
-                } else {
-                    let ny = (d/2)/rLen;
-                    let nz = rh/rLen;
-                    out.set(-w/2 + lx, h + slantY * (rh/rLen) + offset*ny, d/2 - slantY * ((d/2)/rLen) + offset*nz);
-                }
-            } else { 
-                let lx = x - x3;
-                out.set(w/2 + offset, yWall3D, d/2 - lx);
+            // 天面（陸屋根時）
+            if (tw > 0 && td > 0) {
+                addPolygon([[-tw / 2, h + rh, -td / 2 + rz], [tw / 2, h + rh, -td / 2 + rz], [tw / 2, h + rh, td / 2 + rz], [-tw / 2, h + rh, td / 2 + rz]]);
             }
-            return out;
+            // 底面
+            addPolygon([[-w / 2, 0, -d / 2], [w / 2, 0, -d / 2], [w / 2, 0, d / 2], [-w / 2, 0, d / 2]]);
+
+            const L1 = Math.sqrt(Math.pow((d - td) / 2 + rz, 2) + rh * rh);
+            const L2 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+            const L3 = Math.sqrt(Math.pow((d - td) / 2 - rz, 2) + rh * rh);
+            const L4 = Math.sqrt(Math.pow((w - tw) / 2, 2) + rh * rh);
+
+            const xL = gVal * 3;
+            const x1 = xL + w;
+            const x2 = x1 + d;
+            const x3 = x2 + w;
+            const x4 = x3 + d;
+            const yWT = gVal * 3 + Math.max(L1 + td, L2, L3, L4);
+            const yB = yWT + h;
+
+            map2DTo3D = function (x, y, offset = 0.5) {
+                const out = new THREE.Vector3();
+                if (x < xL) x = xL;
+                if (x > x4) x = x4;
+
+                const isWall = (y >= yWT);
+                const yWall3D = yB - y;
+
+                if (x <= x1) {
+                    if (td > 0 && y < yWT - L1) {
+                        const t = ((yWT - L1) - y) / td;
+                        const z_pos = -td / 2 + rz + t * td;
+                        const leftX = xL + (w - tw) / 2;
+                        const u = tw > 0.001 ? (x - leftX) / tw : 0.5;
+                        const x_pos = tw / 2 - u * tw;
+                        out.set(x_pos, h + rh + offset, z_pos);
+                    } else if (isWall) {
+                        const lx = x - xL;
+                        out.set(w / 2 - lx, yWall3D, -d / 2 - offset);
+                    } else {
+                        const t = L1 > 0.001 ? (yWT - y) / L1 : 0;
+                        const leftX = xL + t * (w - tw) / 2;
+                        const width = w - t * (w - tw);
+                        const u = width > 0.001 ? (x - leftX) / width : 0.5;
+                        const VL = new THREE.Vector3(w / 2, h + t * rh, -d / 2 + t * ((d - td) / 2 + rz));
+                        const VR = new THREE.Vector3(-w / 2, h + t * rh, -d / 2 + t * ((d - td) / 2 + rz));
+                        const V = new THREE.Vector3().lerpVectors(VL, VR, u);
+                        const ny = L1 > 0.001 ? ((d - td) / 2 + rz) / L1 : 0;
+                        const nz = L1 > 0.001 ? -rh / L1 : 0;
+                        out.set(V.x, V.y + offset * ny, V.z + offset * nz);
+                    }
+                } else if (x <= x2) {
+                    const lx = x - x1;
+                    if (isWall) {
+                        out.set(-w / 2 - offset, yWall3D, -d / 2 + lx);
+                    } else {
+                        const t = L2 > 0.001 ? (yWT - y) / L2 : 0;
+                        const leftX = x1 + t * ((d - td) / 2 + rz);
+                        const width = d - t * (d - td);
+                        const u = width > 0.001 ? (x - leftX) / width : 0.5;
+                        const VL = new THREE.Vector3(-w / 2 + t * (w - tw) / 2, h + t * rh, -d / 2 + t * ((d - td) / 2 + rz));
+                        const VR = new THREE.Vector3(-w / 2 + t * (w - tw) / 2, h + t * rh, d / 2 - t * ((d - td) / 2 - rz));
+                        const V = new THREE.Vector3().lerpVectors(VL, VR, u);
+                        const nx = L2 > 0.001 ? -rh / L2 : 0;
+                        const ny = L2 > 0.001 ? ((w - tw) / 2) / L2 : 0;
+                        out.set(V.x + offset * nx, V.y + offset * ny, V.z);
+                    }
+                } else if (x <= x3) {
+                    const lx = x - x2;
+                    if (isWall) {
+                        out.set(-w / 2 + lx, yWall3D, d / 2 + offset);
+                    } else {
+                        const t = L3 > 0.001 ? (yWT - y) / L3 : 0;
+                        const leftX = x2 + t * (w - tw) / 2;
+                        const width = w - t * (w - tw);
+                        const u = width > 0.001 ? (x - leftX) / width : 0.5;
+                        const VL = new THREE.Vector3(-w / 2, h + t * rh, d / 2 - t * ((d - td) / 2 - rz));
+                        const VR = new THREE.Vector3(w / 2, h + t * rh, d / 2 - t * ((d - td) / 2 - rz));
+                        const V = new THREE.Vector3().lerpVectors(VL, VR, u);
+                        const ny = L3 > 0.001 ? ((d - td) / 2 - rz) / L3 : 0;
+                        const nz = L3 > 0.001 ? rh / L3 : 0;
+                        out.set(V.x, V.y + offset * ny, V.z + offset * nz);
+                    }
+                } else {
+                    const lx = x - x3;
+                    if (isWall) {
+                        out.set(w / 2 + offset, yWall3D, d / 2 - lx);
+                    } else {
+                        const t = L4 > 0.001 ? (yWT - y) / L4 : 0;
+                        const leftX = x3 + t * ((d - td) / 2 - rz);
+                        const width = d - t * (d - td);
+                        const u = width > 0.001 ? (x - leftX) / width : 0.5;
+                        const VL = new THREE.Vector3(w / 2 - t * (w - tw) / 2, h + t * rh, d / 2 - t * ((d - td) / 2 - rz));
+                        const VR = new THREE.Vector3(w / 2 - t * (w - tw) / 2, h + t * rh, -d / 2 + t * ((d - td) / 2 + rz));
+                        const V = new THREE.Vector3().lerpVectors(VL, VR, u);
+                        const nx = L4 > 0.001 ? rh / L4 : 0;
+                        const ny = L4 > 0.001 ? ((w - tw) / 2) / L4 : 0;
+                        out.set(V.x + offset * nx, V.y + offset * ny, V.z);
+                    }
+                }
+                return out;
+            };
+
+            const hRad = Math.max(2.5, Math.min(7, refSize * 0.055));
+            createHandle('handleSize', 0xff3333, w / 2, h, d / 2, hRad);
+            createHandle('handleRoof', 0x3366ff, 0, h + rh, rz, hRad);
+            createHandle('handleTopW', 0xffcc00, tw / 2, h + rh, rz, hRad);
+            if (p.mode === 'hip_flat') {
+                createHandle('handleTopD', 0x00a968, 0, h + rh, td / 2 + rz, hRad);
+            }
         }
 
+        // 窓・ドアの3D立体表面マッピング
         function create3DLineFrom2D(pts2d, colorHex) {
-            let pts3d = [];
-            const step = 1; 
-            for(let i = 0; i < pts2d.length - 1; i++) {
-                let p1 = pts2d[i];
-                let p2 = pts2d[i+1];
-                let dx = p2.x - p1.x;
-                let dy = p2.y - p1.y;
-                let dist = Math.sqrt(dx*dx + dy*dy);
-                let count = Math.max(1, Math.ceil(dist / step));
-                for(let j = 0; j < count; j++) {
-                    let tx = p1.x + dx * (j/count);
-                    let ty = p1.y + dy * (j/count);
-                    pts3d.push(map2DTo3D(tx, ty));
+            const pts3d = [];
+            const step = 1.5;
+            for (let i = 0; i < pts2d.length - 1; i++) {
+                const p1 = pts2d[i];
+                const p2 = pts2d[i + 1];
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const dist = Math.hypot(dx, dy);
+                const count = Math.max(1, Math.ceil(dist / step));
+                for (let j = 0; j < count; j++) {
+                    const tx = p1.x + dx * (j / count);
+                    const ty = p1.y + dy * (j / count);
+                    pts3d.push(map2DTo3D(tx, ty, 0.5));
                 }
             }
-            pts3d.push(map2DTo3D(pts2d[pts2d.length-1].x, pts2d[pts2d.length-1].y));
+            const lastP = pts2d[pts2d.length - 1];
+            pts3d.push(map2DTo3D(lastP.x, lastP.y, 0.5));
             const geo = new THREE.BufferGeometry().setFromPoints(pts3d);
             return new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
         }
 
         windows.forEach(win => {
-            let obj3D = new THREE.Group();
+            const obj3D = new THREE.Group();
             const { mainPts, hingePts, extraPaths } = getTransformedPoints(win);
-
             if (mainPts && mainPts.length > 0) {
                 obj3D.add(create3DLineFrom2D(mainPts, 0x000000));
             }
@@ -1247,20 +2723,39 @@
                 obj3D.add(create3DLineFrom2D(hingePts, 0xff00ff));
             }
             if (extraPaths && extraPaths.length > 0) {
-                extraPaths.forEach(p => {
-                    obj3D.add(create3DLineFrom2D(p, 0x000000));
-                });
+                extraPaths.forEach(ep => obj3D.add(create3DLineFrom2D(ep, 0x000000)));
             }
             houseGroup.add(obj3D);
         });
 
-        controls.target.set(0, h/2, 0);
+        if (controls) {
+            controls.target.set(0, targetY, 0);
+        }
     }
 
     function animate3D() {
         if (!is3DInitialized) return;
         requestAnimationFrame(animate3D);
-        controls.update(); 
-        renderer.render(scene, camera);
+        if (controls) controls.update();
+        if (renderer && scene && camera) renderer.render(scene, camera);
     }
+
+    // ==========================================
+    // 初期化エントリーポイント
+    // ==========================================
+    function checkAndInit() {
+        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls !== 'undefined') {
+            try {
+                init3D();
+            } catch (e) {
+                console.error("3D初期化エラー:", e);
+            }
+            onShapeChange();
+        } else {
+            setTimeout(checkAndInit, 100);
+        }
+    }
+    checkAndInit();
 </script>
+</body>
+</html>
