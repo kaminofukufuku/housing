@@ -751,8 +751,6 @@
                 if (!inFace1 && !inFace2 && !inFace3 && !inFace4 && !inTop) return 'OUT';
 
                 let isTab = false;
-                const tabPad = Math.min(g, h * 0.15);
-                if (py > yBottom - tabPad) isTab = true;
                 if (inFace1 && py < yWallTop) {
                     const t = (yWallTop - py) / Math.max(0.001, L1);
                     if (px < xLeft + t * (w - tw) / 2 + g || px > xW1 - t * (w - tw) / 2 - g || py < yWallTop - L1 + g) isTab = true;
@@ -1291,8 +1289,10 @@
             let newX = currentMouseX - dragInfo.offsetX;
             let newY = currentMouseY - dragInfo.offsetY;
 
-            snapGuides = { x: [], y: [] };
-            const snapThreshold = 1.2;
+            // スナップ（自動吸着）は行わず、他の窓・ドアと位置が並んだ時の目安線（青の破線）のみ表示
+            const guideXSet = new Set();
+            const guideYSet = new Set();
+            const guideThreshold = 0.4;
             const curBox = getBBox({ ...win, x: newX, y: newY });
 
             windows.forEach((otherWin, idx) => {
@@ -1307,10 +1307,8 @@
                     { cur: curBox.right, other: oBox.right }
                 ];
                 for (let align of xAligns) {
-                    if (Math.abs(align.cur - align.other) < snapThreshold) {
-                        newX -= (align.cur - align.other);
-                        snapGuides.x.push(align.other);
-                        break;
+                    if (Math.abs(align.cur - align.other) <= guideThreshold) {
+                        guideXSet.add(Number(align.other.toFixed(4)));
                     }
                 }
 
@@ -1322,13 +1320,16 @@
                     { cur: curBox.bottom, other: oBox.bottom }
                 ];
                 for (let align of yAligns) {
-                    if (Math.abs(align.cur - align.other) < snapThreshold) {
-                        newY -= (align.cur - align.other);
-                        snapGuides.y.push(align.other);
-                        break;
+                    if (Math.abs(align.cur - align.other) <= guideThreshold) {
+                        guideYSet.add(Number(align.other.toFixed(4)));
                     }
                 }
             });
+
+            snapGuides = {
+                x: Array.from(guideXSet),
+                y: Array.from(guideYSet)
+            };
 
             const proposed = { ...win, x: newX, y: newY };
             if (checkPlacement(proposed) !== 'OUT') {
@@ -1374,6 +1375,41 @@
                 if (win.type === 'door') lastDoorSize = { w: newW, h: newH };
                 else lastWinSize = { w: newW, h: newH };
             }
+
+            // リサイズ時もスナップなしで、他の窓・ドアと端や中心が並んだ目安線（青の破線）を表示
+            const guideXSet = new Set();
+            const guideYSet = new Set();
+            const guideThreshold = 0.4;
+            const curBox = getBBox(win);
+            windows.forEach((otherWin, idx) => {
+                if (idx === dragInfo.index) return;
+                const oBox = getBBox(otherWin);
+                const xAligns = [
+                    { cur: curBox.right, other: oBox.x },
+                    { cur: curBox.right, other: oBox.right },
+                    { cur: curBox.cx, other: oBox.cx }
+                ];
+                for (let align of xAligns) {
+                    if (Math.abs(align.cur - align.other) <= guideThreshold) {
+                        guideXSet.add(Number(align.other.toFixed(4)));
+                    }
+                }
+                const yAligns = [
+                    { cur: curBox.bottom, other: oBox.y },
+                    { cur: curBox.bottom, other: oBox.bottom },
+                    { cur: curBox.cy, other: oBox.cy }
+                ];
+                for (let align of yAligns) {
+                    if (Math.abs(align.cur - align.other) <= guideThreshold) {
+                        guideYSet.add(Number(align.other.toFixed(4)));
+                    }
+                }
+            });
+            snapGuides = {
+                x: Array.from(guideXSet),
+                y: Array.from(guideYSet)
+            };
+
             if (is3DInitialized) updateAll();
             else generateSVG();
         }
