@@ -160,8 +160,8 @@
     <div class="btn-grid">
       <button type="button" class="primary" onclick="addWindow()">＋ 窓を追加</button>
       <button type="button" class="primary" onclick="addDoor()">＋ ドアを追加</button>
-      <button type="button" onclick="duplicateLast()">複製 (最後)</button>
-      <button type="button" onclick="removeLastWindow()">削除 (最後)</button>
+      <button type="button" class="primary" onclick="duplicateLast()">複製 (最後)</button>
+      <button type="button" class="primary" onclick="removeLastWindow()">削除 (最後)</button>
     </div>
     <div style="margin-top:6px;">
       <button type="button" class="danger" style="width:100%;" onclick="if(windows.length){windows=[];updateAll();}">窓・ドアをすべて削除</button>
@@ -342,8 +342,20 @@ function deleteTabById(tabId) {
   updateAll();
 }
 
+let prevShapeMode = null;
 function onShapeChange() {
   const mode = getMode();
+  const isGableNow = (mode === 'gable' || mode === 'gable_asym');
+  const wasGableBefore = (prevShapeMode === 'gable' || prevShapeMode === 'gable_asym');
+  if (prevShapeMode !== null && isGableNow !== wasGableBefore) {
+    const wEl = document.getElementById('pc-width');
+    const dEl = document.getElementById('pc-depth');
+    const tmp = wEl.value;
+    wEl.value = dEl.value;
+    dEl.value = tmp;
+  }
+  prevShapeMode = mode;
+
   PARAM_DEFS.forEach(([id, , , , , modes]) => {
     document.getElementById('row-' + id).style.display = modes.includes(mode) ? 'flex' : 'none';
   });
@@ -365,8 +377,11 @@ function makeHorizontal() {
 function getParams() {
   const mode = getMode();
   const rawAngle = Math.max(0, Math.min(90, numVal('tabAngle', 30)));
-  const w = Math.max(0.5, numVal('width', 50));
-  const d = Math.max(0.5, numVal('depth', 60));
+  const isGable = (mode === 'gable' || mode === 'gable_asym');
+  const rawW = Math.max(0.5, numVal('width', 50));
+  const rawD = Math.max(0.5, numVal('depth', 60));
+  const w = isGable ? rawD : rawW;
+  const d = isGable ? rawW : rawD;
   const tw = Math.min(w, Math.max(0, numVal('topWidth', 0)));
   const td = mode === 'hip' ? 0 : Math.min(d, Math.max(0, numVal('topDepth', 0)));
   return {
@@ -476,7 +491,7 @@ function isTabValid(tabPoly, bodyPoly, bodyEdges, edgeIdx, acceptedTabs) {
   return true;
 }
 
-function resolveTabsAndPaths(rawPoly, foldSegs, tabSpecs, userAngleDeg) {
+function resolveTabsAndPaths(rawPoly, foldSegs, tabSpecs, userAngleDeg, addTabFoldLines = true) {
   const poly = [];
   for (const pt of rawPoly) {
     if (!poly.length || !ptEq(poly[poly.length - 1], pt, 1e-5)) poly.push(pt);
@@ -533,7 +548,7 @@ function resolveTabsAndPaths(rawPoly, foldSegs, tabSpecs, userAngleDeg) {
     if (resolved) {
       acceptedTabs.push(resolved);
       cutSegs.push([resolved.pts[0], resolved.pts[1]], [resolved.pts[1], resolved.pts[2]], [resolved.pts[2], resolved.pts[3]]);
-      allFoldSegs.push([p1, p2]);
+      if (addTabFoldLines) allFoldSegs.push([p1, p2]);
     } else {
       cutSegs.push([p1, p2]);
     }
@@ -609,7 +624,7 @@ function computeNetGeometry() {
       [{ x: x3, y: yB }, { x: x3, y: yWT }], [{ x: xL, y: yWT }, { x: x1, y: yWT }],
       [{ x: x2, y: yWT }, { x: x3, y: yWT }]
     ];
-    assembledText = `奥ゆき${d.toFixed(1)} × 幅${w.toFixed(1)} × 高さ${(h + rh).toFixed(1)}`;
+    assembledText = `奥ゆき${w.toFixed(1)} × 幅${d.toFixed(1)} × 高さ${(h + rh).toFixed(1)}`;
   }
   else if (p.mode === 'shed') {
     const { w, d, hL, hR } = p, maxH = Math.max(hL, hR), sw = Math.hypot(w, hR - hL);
@@ -761,7 +776,7 @@ function computeNetGeometry() {
     assembledText = `タテ${ext.dz.toFixed(1)} × ヨコ${ext.dx.toFixed(1)} × 高さ${pyrH.toFixed(1)}`;
   }
 
-  const resolved = resolveTabsAndPaths(rawPoly, foldSegs, tabSpecs, p.angleDeg);
+  const resolved = resolveTabsAndPaths(rawPoly, foldSegs, tabSpecs, p.angleDeg, p.mode !== 'cone');
   return { ...resolved, assembledText };
 }
 
@@ -781,8 +796,8 @@ function build2DDimensionSpecs(net) {
     const xL = g, x1 = xL + w, x2 = x1 + d, yWT = g + maxR, yB = yWT + h;
     const peakX = x1 + d / 2 + rz, midX = x1 + d / 2;
 
-    specs.push({ key: 'width', x1: xL, y1: yB, x2: x1, y2: yB, nx: 0, ny: 1, dist: off, label: `間口(幅): ${w}` });
-    specs.push({ key: 'depth', x1: x1, y1: yB, x2: x2, y2: yB, nx: 0, ny: 1, dist: off, label: `奥行: ${d}` });
+    specs.push({ key: 'depth', x1: xL, y1: yB, x2: x1, y2: yB, nx: 0, ny: 1, dist: off, label: `奥行: ${w}` });
+    specs.push({ key: 'width', x1: x1, y1: yB, x2: x2, y2: yB, nx: 0, ny: 1, dist: off, label: `間口(幅): ${d}` });
     specs.push({ key: 'wallHeight', x1: xL, y1: yWT, x2: xL, y2: yB, nx: -1, ny: 0, dist: off, label: `壁高さ: ${h}` });
     specs.push({ key: 'roofHeight', x1: peakX, y1: yWT - rh, x2: peakX, y2: yWT, nx: 1, ny: 0, dist: 0, label: `屋根高さ: ${rh}`, refLine: [{ x: x1, y: yWT }, { x: x2, y: yWT }] });
     if (p.mode === 'gable_asym') {
@@ -883,6 +898,10 @@ function build2DDimensionSpecs(net) {
   return specs;
 }
 
+function rectsOverlap(a, b) {
+  return !(a.right < b.x || a.x > b.right || a.bottom < b.y || a.y > b.bottom);
+}
+
 function render2DDimensionsSVG(net, dimScale) {
   if (!isDimGuidesEnabled()) return { svg: '', bounds: net.bounds };
   const specs = build2DDimensionSpecs(net);
@@ -900,18 +919,35 @@ function render2DDimensionsSVG(net, dimScale) {
     return w;
   };
 
+  const winBoxes = windows.map(w => {
+    const b = getBBox(w);
+    const padBox = 1.5;
+    return { x: b.x - padBox, y: b.y - padBox, right: b.right + padBox, bottom: b.bottom + padBox };
+  });
+
   const parts = specs.map(s => {
     const col = PARAM_COLORS[s.key] || '#0066cc';
     const isHi = highlightedParam === s.key;
     const isDim = highlightedParam && !isHi;
-    const opacity = isDim ? 0.2 : 1.0;
-    const sw = isHi ? strokeW * 1.8 : strokeW;
 
     const p1 = { x: s.x1 + s.nx * s.dist, y: s.y1 + s.ny * s.dist };
     const p2 = { x: s.x2 + s.nx * s.dist, y: s.y2 + s.ny * s.dist };
     expand(p1.x, p1.y); expand(p2.x, p2.y);
 
-    let gHtml = `<g class="dim-guide-2d print-hidden" opacity="${opacity}">`;
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const boxW = estTextWidth(s.label) + fontSize * 1.1;
+    const boxH = fontSize * 1.55;
+    expand(mx - boxW / 2, my - boxH / 2);
+    expand(mx + boxW / 2, my + boxH / 2);
+
+    const labelRect = { x: mx - boxW / 2, y: my - boxH / 2, right: mx + boxW / 2, bottom: my + boxH / 2 };
+    const lineRect = { x: Math.min(p1.x, p2.x) - 1, y: Math.min(p1.y, p2.y) - 1, right: Math.max(p1.x, p2.x) + 1, bottom: Math.max(p1.y, p2.y) + 1 };
+    const overlapsWindow = winBoxes.some(wb => rectsOverlap(wb, labelRect) || rectsOverlap(wb, lineRect));
+
+    const opacity = isDim ? 0.2 : (overlapsWindow && !isHi ? 0.18 : 1.0);
+    const sw = isHi ? strokeW * 1.8 : strokeW;
+
+    let gHtml = `<g class="dim-guide-2d print-hidden" opacity="${opacity}" style="pointer-events:none;">`;
 
     if (s.refLine) {
       gHtml += `<line x1="${s.refLine[0].x}" y1="${s.refLine[0].y}" x2="${s.refLine[1].x}" y2="${s.refLine[1].y}" stroke="${col}" stroke-width="${strokeW * 0.7}" stroke-dasharray="${1.4 * dimScale} ${1.2 * dimScale}" opacity="0.65"/>`;
@@ -941,12 +977,6 @@ function render2DDimensionsSVG(net, dimScale) {
     } else {
       gHtml += `<circle cx="${p1.x}" cy="${p1.y}" r="${arrowHalfW * 1.4}" fill="${col}"/>`;
     }
-
-    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-    const boxW = estTextWidth(s.label) + fontSize * 1.1;
-    const boxH = fontSize * 1.55;
-    expand(mx - boxW / 2, my - boxH / 2);
-    expand(mx + boxW / 2, my + boxH / 2);
 
     gHtml += `<rect x="${mx - boxW / 2}" y="${my - boxH / 2}" width="${boxW}" height="${boxH}" rx="${boxH * 0.45}" fill="rgba(255,255,255,0.94)" stroke="${col}" stroke-width="${isHi ? strokeW * 1.4 : strokeW * 0.85}"/>`;
     gHtml += `<text x="${mx}" y="${my}" fill="${col}" font-size="${fontSize}" font-weight="bold" text-anchor="middle" dominant-baseline="central">${s.label}</text>`;
@@ -1440,7 +1470,7 @@ function generateSVG(netData, isExport = false) {
     snapGuides.y.map(sy => `<line class="print-hidden" x1="${vMinX}" y1="${sy}" x2="${vMinX + vW}" y2="${sy}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2"/>`).join("");
 
   const sizeAttr = zoomStr === 'fit' ? `width="100%" height="100%" style="max-width:100%;max-height:100%;"` : `width="${vW * (parseFloat(zoomStr) || 1)}mm" height="${vH * (parseFloat(zoomStr) || 1)}mm"`;
-  document.getElementById('svg-preview').innerHTML = `<svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg" ${sizeAttr} viewBox="${vMinX} ${vMinY} ${vW} ${vH}"><g id="base-lines"><path d="${net.cutPath}" fill="none" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>${net.foldPath ? `<path d="${net.foldPath}" fill="none" stroke="red" stroke-width="0.5"/>` : ""}${tabsHitSVG}${winSVG}${guidesSVG}${dimRendered.svg}</g></svg>`;
+  document.getElementById('svg-preview').innerHTML = `<svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg" ${sizeAttr} viewBox="${vMinX} ${vMinY} ${vW} ${vH}"><g id="base-lines"><path d="${net.cutPath}" fill="none" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>${net.foldPath ? `<path d="${net.foldPath}" fill="none" stroke="red" stroke-width="0.5"/>` : ""}${tabsHitSVG}${dimRendered.svg}${winSVG}${guidesSVG}</g></svg>`;
 }
 
 function downloadBlob(data, mime, filename) {
@@ -1546,7 +1576,7 @@ function init3D() {
     const set = (id, v) => { document.getElementById('pc-' + id).value = v; };
 
     if (p.mode === 'gable' || p.mode === 'gable_asym') {
-      if (nm === 'handleSize') { set('width', Math.max(2, Math.round(pos.x * 2))); set('wallHeight', Math.max(2, Math.round(pos.y))); set('depth', Math.max(2, Math.round(pos.z * 2))); }
+      if (nm === 'handleSize') { set('depth', Math.max(2, Math.round(pos.x * 2))); set('wallHeight', Math.max(2, Math.round(pos.y))); set('width', Math.max(2, Math.round(pos.z * 2))); }
       else if (nm === 'handleRoof') { set('roofHeight', Math.max(1, Math.round(pos.y - p.h))); if (p.mode === 'gable_asym') { const m = Math.max(0, p.d / 2 - 0.5); set('roofOffset', Math.round(Math.max(-m, Math.min(m, pos.z)))); } }
     } else if (p.mode === 'shed') {
       if (nm === 'handleSize') { set('width', Math.max(2, Math.round(pos.x * 2))); set('depth', Math.max(2, Math.round(pos.z * 2))); }
@@ -1709,8 +1739,8 @@ function update3D() {
     addPoly([[-w/2,h,d/2],[w/2,h,d/2],[w/2,h+rh,rz],[-w/2,h+rh,rz]]);
     addPoly([[w/2,h,-d/2],[-w/2,h,-d/2],[-w/2,h+rh,rz],[w/2,h+rh,rz]]);
 
-    addDim3D('width', new THREE.Vector3(-w/2, 0, d/2), new THREE.Vector3(w/2, 0, d/2), new THREE.Vector3(0, 0, off3), `間口(幅): ${w}`);
-    addDim3D('depth', new THREE.Vector3(w/2, 0, -d/2), new THREE.Vector3(w/2, 0, d/2), new THREE.Vector3(off3, 0, 0), `奥行: ${d}`);
+    addDim3D('depth', new THREE.Vector3(-w/2, 0, d/2), new THREE.Vector3(w/2, 0, d/2), new THREE.Vector3(0, 0, off3), `奥行: ${w}`);
+    addDim3D('width', new THREE.Vector3(w/2, 0, -d/2), new THREE.Vector3(w/2, 0, d/2), new THREE.Vector3(off3, 0, 0), `間口(幅): ${d}`);
     addDim3D('wallHeight', new THREE.Vector3(-w/2, 0, d/2), new THREE.Vector3(-w/2, h, d/2), new THREE.Vector3(-off3, 0, 0), `壁高さ: ${h}`);
     addDim3D('roofHeight', new THREE.Vector3(0, h, rz), new THREE.Vector3(0, h + rh, rz), new THREE.Vector3(0, 0, 0), `屋根高さ: ${rh}`, new THREE.Vector3(0, h, -d/2), new THREE.Vector3(0, h, d/2));
     if (p.mode === 'gable_asym') {
